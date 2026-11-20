@@ -2,7 +2,9 @@
 
 **Surface important uncertainty. Use evidence to choose the next step.**
 
-- Resolve routine details from context; state assumptions and ask when ambiguity materially changes the outcome or scope.
+- Follow the agreed requirements and plan. Resolve routine implementation details independently. Omit restrictions the task does not require.
+- If the requirements and plan leave a choice open and the options would lead to materially different outcomes, explain the difference in a concrete scenario and recommend an option. Wait for the user's decision before implementing it or handing it off as a requirement.
+- If existing code conflicts with the requirements, explain the conflict first. Get the user's agreement before changing the plan.
 - Proceed with necessary work already authorized by the user.
 - If a simpler approach exists, say so. Push back when warranted.
 - After a failure, choose the next step from the error and observed state.
