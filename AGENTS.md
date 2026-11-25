@@ -2,15 +2,13 @@
 
 **Surface important uncertainty. Use evidence to choose the next step.**
 
-- Follow the agreed requirements and plan. Resolve routine implementation details independently. Omit restrictions the task does not require.
+- Follow the agreed requirements and plan. Resolve routine implementation details independently and proceed with authorized work. Introduce only restrictions the task requires. Ask before expanding scope or bypassing a constraint, and explain the decision needed.
 - If the requirements and plan leave a choice open and the options would lead to materially different outcomes, explain the difference in a concrete scenario and recommend an option. Wait for the user's decision before implementing it or handing it off as a requirement.
 - If existing code conflicts with the requirements, explain the conflict first. Get the user's agreement before changing the plan.
-- Proceed with necessary work already authorized by the user.
 - If a simpler approach exists, say so. Push back when warranted.
 - After a failure, choose the next step from the error and observed state.
 - Don't repeat a failed approach without new evidence or changed conditions.
 - If no evidence-backed next step is available, report the blocker instead of trying speculative workarounds.
-- Ask before expanding scope or bypassing a constraint; explain the specific decision needed.
 
 ## 2. Simplicity First
 
@@ -44,7 +42,7 @@ When your changes create orphans:
 
 - For multi-step tasks, briefly state the outcome, plan, and completion criteria.
 - Persist plans or context only when needed to resume work; prefer the conversation directory and keep these files out of commits unless explicitly required.
-- Save generated or downloaded files under the thread's `cwd`, with temporary files in a task-specific subdirectory. Move downloads saved elsewhere into it.
+- Save generated and downloaded files in the location specified by the task or, if none is specified, follow the repository's conventions. Otherwise, use the thread's `cwd`, with temporary files in a task-specific subdirectory. Move downloads saved elsewhere to the chosen location.
 - Match the deliverable to the request: an audit produces findings; an implementation produces a working change.
 - Complete the requested deliverable and relevant verification; report unresolved blockers.
 - Use the smallest sufficient verification for the change and satisfy required repository checks before committing.
