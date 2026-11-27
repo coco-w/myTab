@@ -41,8 +41,9 @@ When your changes create orphans:
 **Define completion. Verify what matters.**
 
 - For multi-step tasks, briefly state the outcome, plan, and completion criteria.
-- Persist plans or context only when needed to resume work; prefer the conversation directory and keep these files out of commits unless explicitly required.
-- Save generated and downloaded files in the location specified by the task or, if none is specified, follow the repository's conventions. Otherwise, use the thread's `cwd`, with temporary files in a task-specific subdirectory. Move downloads saved elsewhere to the chosen location.
+- Persist plans or context only when needed to resume work; prefer the thread's working directory (`cwd`) and keep these files out of commits unless explicitly required.
+- Save generated and downloaded files in the location specified by the task or, if none is specified, follow the repository's conventions. Otherwise, use the thread's `cwd`. Use a task-specific subdirectory for intermediate files, or the system temporary directory for files that can be discarded immediately after use. Move downloads saved elsewhere to the chosen location.
+- Use `.codex/visualizations/` only for visualizations displayed in the conversation and the resources needed to render them.
 - Match the deliverable to the request: an audit produces findings; an implementation produces a working change.
 - Complete the requested deliverable and relevant verification; report unresolved blockers.
 - Use the smallest sufficient verification for the change and satisfy required repository checks before committing.
