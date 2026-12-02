@@ -12,7 +12,10 @@ import {
 
 test('备份可以往返导入，并拒绝版本、重复标识及危险链接', () => {
     const workspace = createInitialWorkspace();
-    assert.deepEqual(parseBackup(JSON.stringify(workspace)), workspace);
+    assert.deepEqual(parseBackup(JSON.stringify(workspace)), {
+        format: 'mytab',
+        workspace,
+    });
     assert.throws(() => parseBackup('{'));
     assert.throws(() =>
         parseBackup(JSON.stringify({ ...workspace, version: 2 })),
@@ -144,7 +147,7 @@ test('旧备份补齐布局选项，已保存的左右栏状态可往返导入',
         ...workspace,
         settings: { theme: 'dark', openInNewTab: false },
     };
-    const restored = parseBackup(JSON.stringify(legacy));
+    const { workspace: restored } = parseBackup(JSON.stringify(legacy));
     assert.equal(restored.settings.sidebarCollapsed, false);
     assert.equal(restored.settings.showTabsPanel, true);
     assert.equal(restored.settings.theme, 'dark');
@@ -153,7 +156,93 @@ test('旧备份补齐布局选项，已保存的左右栏状态可往返导入',
 
     restored.settings.sidebarCollapsed = true;
     restored.settings.showTabsPanel = false;
-    const imported = parseBackup(JSON.stringify(restored));
+    const { workspace: imported } = parseBackup(JSON.stringify(restored));
     assert.deepEqual(imported, restored);
     assert.equal(imported.spaces[0]?.collections[0]?.bookmarks.length, 4);
+});
+
+test('TabTab 导入保留空间、分组、重复链接和可用图标，重新导出后图标仍保留', () => {
+    const embeddedIcon = 'data:image/png;base64,iVBORw0KGgo=';
+    const remoteIcon = 'https://example.com/favicon.ico';
+    const icons = [
+        remoteIcon,
+        embeddedIcon,
+        'img/IDR_DEFAULT_FAVICON@2x.png',
+        'javascript:alert(1)',
+        '',
+        'data:text/html;base64,eA==',
+        null,
+    ];
+    const tabs = icons.map((favIconUrl, index) => ({
+        id: '重复的源标识',
+        kind: 'record',
+        title: `链接 ${index + 1}`,
+        url: 'https://example.com/',
+        favIconUrl,
+    }));
+    const backup = {
+        version: 1776494385511,
+        space_list: [
+            { id: 'two', name: '第一个空间' },
+            { id: 'one', name: '第二个空间' },
+        ],
+        spaces: {
+            one: { groups: [] },
+            two: {
+                groups: [
+                    { name: '空分组', tabs: [] },
+                    { name: '有链接的分组', tabs },
+                ],
+            },
+        },
+    };
+    const { format, workspace } = parseBackup(JSON.stringify(backup));
+    assert.equal(format, 'tabtab');
+    assert.deepEqual(
+        workspace.spaces.map(({ name }) => name),
+        ['第一个空间', '第二个空间'],
+    );
+    const groups = workspace.spaces[0]!.collections;
+    assert.deepEqual(
+        groups.map(({ name }) => name),
+        ['空分组', '有链接的分组'],
+    );
+    const links = groups[1]!.bookmarks;
+    assert.deepEqual(
+        links.map(({ title, url }) => ({ title, url })),
+        tabs.map(({ title, url }) => ({ title, url })),
+    );
+    assert.deepEqual(
+        links.map(({ iconUrl }) => iconUrl),
+        [
+            remoteIcon,
+            embeddedIcon,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+        ],
+    );
+    assert.equal(new Set(links.map(({ id }) => id)).size, tabs.length);
+    assert.deepEqual(
+        parseBackup(JSON.stringify(workspace)).workspace,
+        workspace,
+    );
+    assert.throws(
+        () =>
+            parseBackup(
+                JSON.stringify({
+                    ...backup,
+                    spaces: {
+                        ...backup.spaces,
+                        one: undefined,
+                        other: { groups: [] },
+                    },
+                }),
+            ),
+        /缺少空间数据/,
+    );
+    tabs[0]!.url = 'javascript:alert(1)';
+    assert.throws(() => parseBackup(JSON.stringify(backup)));
 });

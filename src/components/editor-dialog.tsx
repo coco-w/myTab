@@ -14,6 +14,7 @@ import {
     normalizeWebsiteUrl,
     updateSpace,
     type Accent,
+    type BackupFormat,
     type Bookmark,
     type Collection,
     type Space,
@@ -34,7 +35,7 @@ export type Editor =
           collectionId?: string;
       }
     | { kind: 'settings' }
-    | { kind: 'import'; value: Workspace };
+    | { kind: 'import'; value: Workspace; format: BackupFormat };
 
 export const accents: { value: Accent; label: string }[] = [
     { value: 'terra', label: '陶土' },
@@ -52,7 +53,7 @@ interface EditorProps {
     onCommit: (
         transform: (current: Workspace) => Workspace,
     ) => Promise<boolean>;
-    onReplace: (value: Workspace) => Promise<boolean>;
+    onReplace: (value: Workspace, format: BackupFormat) => Promise<boolean>;
     onClose: () => void;
     onSelectSpace: (id: string) => void;
     onExport: () => void;
@@ -102,7 +103,7 @@ export function EditorDialog({
         if (saving) return;
         setError('');
         if (editor.kind === 'import') {
-            if (await onReplace(editor.value)) onClose();
+            if (await onReplace(editor.value, editor.format)) onClose();
             else setError('导入失败，当前数据已保留，请重试。');
             return;
         }
@@ -439,6 +440,9 @@ export function EditorDialog({
                     {editor.kind === 'import' && (
                         <div className="confirm-copy">
                             <p>
+                                {editor.format === 'tabtab'
+                                    ? 'TabTab'
+                                    : 'myTab'}{' '}
                                 备份中有{' '}
                                 <strong>{editor.value.spaces.length}</strong>{' '}
                                 个空间、
@@ -455,7 +459,10 @@ export function EditorDialog({
                                 个链接。
                             </p>
                             <p>
-                                导入将替换当前全部空间和偏好设置。建议先导出当前备份。
+                                {editor.format === 'tabtab'
+                                    ? '导入将替换当前全部空间，并保留 myTab 偏好设置。'
+                                    : '导入将替换当前全部空间和偏好设置。'}{' '}
+                                建议先导出当前备份。
                             </p>
                             <button
                                 type="button"
@@ -523,9 +530,7 @@ export function EditorDialog({
                             </label>
                             <div className="settings-backup">
                                 <h3>数据备份</h3>
-                                <p>
-                                    全部收藏保存在当前浏览器，随时导出一份备份。
-                                </p>
+                                <p>支持导入 myTab 和 TabTab 的 JSON 备份。</p>
                                 <div className="flex gap-2">
                                     <button
                                         type="button"

@@ -54,12 +54,26 @@ import { useWorkspace } from './lib/use-workspace.ts';
 
 type Dragged = { kind: 'bookmark' | 'collection' | 'tab'; id: string };
 
-function SiteIcon({ url }: { url: string }) {
+function SiteIcon({ url, iconUrl }: { url: string; iconUrl?: string }) {
+    const [failedIcon, setFailedIcon] = useState<string>();
     const hostname = new URL(url).hostname.replace(/^www\./, '');
-    // 使用本地字母图标，不向第三方图标服务发送收藏的网址。
     return (
         <span className="site-icon" aria-hidden="true">
-            {hostname[0]?.toUpperCase()}
+            {iconUrl && failedIcon !== iconUrl ? (
+                <img
+                    src={iconUrl}
+                    alt=""
+                    width={18}
+                    height={18}
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    draggable={false}
+                    onError={() => setFailedIcon(iconUrl)}
+                />
+            ) : (
+                hostname[0]?.toUpperCase()
+            )}
         </span>
     );
 }
@@ -231,7 +245,7 @@ export default function WorkspacePage() {
         try {
             if (file.size > 10 * 1024 * 1024)
                 throw new Error('备份文件超过 10 MB，请选择较小的文件');
-            const value = parseBackup(await file.text());
+            const { format, workspace: value } = parseBackup(await file.text());
             if (!workspace) {
                 // 损坏的本地数据也能通过校验后的备份恢复，不提前覆盖原始数据。
                 if (
@@ -240,7 +254,7 @@ export default function WorkspacePage() {
                     )
                 )
                     await replace(value);
-            } else setEditor({ kind: 'import', value });
+            } else setEditor({ kind: 'import', value, format });
         } catch (cause) {
             console.error('[myTab] 导入备份失败', cause);
             notify(
@@ -257,7 +271,7 @@ export default function WorkspacePage() {
             hidden
             type="file"
             accept="application/json,.json"
-            aria-label="选择 myTab 备份文件"
+            aria-label="选择 myTab 或 TabTab 备份文件"
             onChange={(event) => {
                 void importFile(event.target.files?.[0]);
             }}
@@ -880,6 +894,9 @@ export default function WorkspacePage() {
                                                 >
                                                     <SiteIcon
                                                         url={bookmark.url}
+                                                        iconUrl={
+                                                            bookmark.iconUrl
+                                                        }
                                                     />
                                                     <span className="bookmark-copy">
                                                         <strong>
@@ -1179,9 +1196,17 @@ export default function WorkspacePage() {
                     space={editingSpace}
                     saving={saving}
                     onCommit={commit}
-                    onReplace={async (value) => {
+                    onReplace={async (value, format) => {
                         try {
-                            await replace(value);
+                            if (format === 'tabtab') {
+                                // 确认导入时读取最新偏好，避免覆盖其他标签页刚修改的设置。
+                                await update((current) => ({
+                                    ...value,
+                                    settings: current.settings,
+                                }));
+                            } else {
+                                await replace(value);
+                            }
                             setActiveSpaceId(value.spaces[0]?.id ?? '');
                             setQuery('');
                             notify('备份已导入');

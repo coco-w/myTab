@@ -3,10 +3,25 @@ import { z } from 'zod';
 // 存储和备份使用同一份结构校验，拒绝脚本链接和重复标识导致的数据串改。
 const nameSchema = z.string().trim().min(1, '名称不能为空').max(200);
 export const accentSchema = z.enum(['terra', 'sage', 'blue', 'violet', 'gold']);
+const websiteUrlSchema = z.url({ protocol: /^https?$/ });
+const iconUrlSchema = z
+    .string()
+    .trim()
+    .pipe(
+        z.union([
+            websiteUrlSchema,
+            z
+                .string()
+                .regex(
+                    /^data:image\/(?:png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon);base64,[a-z0-9+/]+={0,2}$/i,
+                ),
+        ]),
+    );
 const bookmarkSchema = z.object({
     id: z.string().min(1),
     title: nameSchema,
-    url: z.url({ protocol: /^https?$/ }),
+    url: websiteUrlSchema,
+    iconUrl: iconUrlSchema.optional(),
 });
 const collectionSchema = z.object({
     id: z.string().min(1),
@@ -57,16 +72,44 @@ export type Space = Workspace['spaces'][number];
 export type Collection = Space['collections'][number];
 export type Bookmark = Collection['bookmarks'][number];
 export type Accent = z.infer<typeof accentSchema>;
+export type BackupFormat = 'mytab' | 'tabtab';
+
+const defaultSettings: Workspace['settings'] = {
+    theme: 'system',
+    openInNewTab: true,
+    sidebarCollapsed: false,
+    showTabsPanel: true,
+};
+
+const tabTabBackupSchema = z.object({
+    // TabTab 的 version 是备份时间戳，和 myTab 的结构版本独立。
+    version: z.number().int().positive(),
+    space_list: z
+        .array(z.object({ id: z.string().min(1), name: z.string() }))
+        .min(1),
+    spaces: z.record(
+        z.string(),
+        z.object({
+            groups: z.array(
+                z.object({
+                    name: z.string(),
+                    tabs: z.array(
+                        z.object({
+                            title: z.string(),
+                            url: websiteUrlSchema,
+                            favIconUrl: z.unknown(),
+                        }),
+                    ),
+                }),
+            ),
+        }),
+    ),
+});
 
 export function createInitialWorkspace(): Workspace {
     return {
         version: 1,
-        settings: {
-            theme: 'system',
-            openInNewTab: true,
-            sidebarCollapsed: false,
-            showTabsPanel: true,
-        },
+        settings: { ...defaultSettings },
         spaces: [
             {
                 id: 'daily',
@@ -171,8 +214,56 @@ export function normalizeWebsiteUrl(value: string): string {
     return url.href;
 }
 
-export function parseBackup(text: string): Workspace {
-    return workspaceSchema.parse(JSON.parse(text));
+export function parseBackup(text: string): {
+    format: BackupFormat;
+    workspace: Workspace;
+} {
+    const data: unknown = JSON.parse(text);
+    if (typeof data !== 'object' || data === null || !('space_list' in data)) {
+        return { format: 'mytab', workspace: workspaceSchema.parse(data) };
+    }
+
+    const backup = tabTabBackupSchema.parse(data);
+    const spaceIds = new Set(backup.space_list.map(({ id }) => id));
+    if (
+        spaceIds.size !== backup.space_list.length ||
+        Object.keys(backup.spaces).length !== spaceIds.size
+    ) {
+        throw new Error('TabTab 备份的空间列表与空间数据不一致');
+    }
+
+    const workspace = workspaceSchema.parse({
+        version: 1,
+        settings: defaultSettings,
+        // 按 space_list 的顺序恢复空间，并为各层条目生成独立标识，保留重复网址。
+        spaces: backup.space_list.map(({ id, name }) => {
+            const space = backup.spaces[id];
+            if (!Object.hasOwn(backup.spaces, id) || !space)
+                throw new Error('TabTab 备份缺少空间数据');
+            return {
+                id: crypto.randomUUID(),
+                name: name.trim().slice(0, 200) || '未命名空间',
+                accent: 'terra',
+                collections: space.groups.map((group) => ({
+                    id: crypto.randomUUID(),
+                    name: group.name.trim().slice(0, 200) || '未命名分组',
+                    bookmarks: group.tabs.map((tab) => {
+                        // TabTab 自带的相对路径和失效协议交给默认字母图标。
+                        const icon = iconUrlSchema.safeParse(tab.favIconUrl);
+                        return {
+                            id: crypto.randomUUID(),
+                            title:
+                                tab.title.trim().slice(0, 200) ||
+                                new URL(tab.url).hostname,
+                            url: tab.url,
+                            ...(icon.success ? { iconUrl: icon.data } : {}),
+                        };
+                    }),
+                })),
+            };
+        }),
+    });
+    return { format: 'tabtab', workspace };
 }
 
 // 保存时以完整网址去重，保留查询参数和锚点，避免把不同页面错误合并。

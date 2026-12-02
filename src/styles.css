@@ -626,6 +626,11 @@ details[open] > .icon-button {
     font-size: 13px;
     font-weight: 600;
 }
+.site-icon > img {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+}
 .bookmark > .menu {
     margin-right: 4px;
 }
