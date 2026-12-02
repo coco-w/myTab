@@ -1,0 +1,1224 @@
+import {
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+    type DragEvent,
+    type ReactNode,
+} from 'react';
+import {
+    ArrowDown,
+    ArrowDownToLine,
+    ArrowUp,
+    ArrowUpRight,
+    Check,
+    ChevronRight,
+    CircleHelp,
+    Command,
+    Download,
+    ExternalLink,
+    Folder,
+    FolderPlus,
+    GripVertical,
+    LayoutGrid,
+    Leaf,
+    Link2,
+    List,
+    Maximize2,
+    Minimize2,
+    MoreHorizontal,
+    Plus,
+    Search,
+    Settings2,
+    ShieldCheck,
+    Sparkles,
+    SquareArrowOutUpRight,
+    Trash2,
+    X,
+} from 'lucide-react';
+import {
+    accents,
+    EditorDialog,
+    type Editor,
+} from './components/editor-dialog.tsx';
+import {
+    appendBookmarks,
+    moveBookmark,
+    parseBackup,
+    reorderCollection,
+    updateSpace,
+    type Collection,
+    type Workspace,
+} from './lib/workspace.ts';
+import { isExtension } from './lib/storage.ts';
+import {
+    openCollection,
+    readOpenTabs,
+    subscribeTabs,
+    type OpenTab,
+} from './lib/tabs.ts';
+import { useWorkspace } from './lib/use-workspace.ts';
+
+type Dragged = { kind: 'bookmark' | 'collection' | 'tab'; id: string };
+
+function SiteIcon({ url }: { url: string }) {
+    const hostname = new URL(url).hostname.replace(/^www\./, '');
+    const palette = ['terra', 'sage', 'blue', 'violet', 'gold'];
+    const color =
+        palette[
+            [...hostname].reduce((sum, char) => sum + char.charCodeAt(0), 0) %
+                palette.length
+        ];
+    // 使用本地字母图标，不向第三方图标服务发送收藏的网址。
+    return (
+        <span className={`site-icon accent-${color}`} aria-hidden="true">
+            {hostname[0]?.toUpperCase()}
+        </span>
+    );
+}
+
+function Menu({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <details
+            className="menu"
+            onClick={(event) => {
+                if (
+                    event.target instanceof Element &&
+                    event.target.closest('button')
+                )
+                    event.currentTarget.removeAttribute('open');
+            }}
+        >
+            <summary className="icon-button" aria-label={label}>
+                <MoreHorizontal size={18} />
+            </summary>
+            <div className="menu-panel">{children}</div>
+        </details>
+    );
+}
+
+export default function WorkspacePage() {
+    const { workspace, error, saving, update, replace } = useWorkspace();
+    const [activeSpaceId, setActiveSpaceId] = useState('daily');
+    const [query, setQuery] = useState('');
+    const [tabQuery, setTabQuery] = useState('');
+    const [zen, setZen] = useState(false);
+    const [view, setView] = useState<'grid' | 'list'>('grid');
+    const [editor, setEditor] = useState<Editor | null>(null);
+    const [editorSpaceId, setEditorSpaceId] = useState<string | null>(null);
+    const [openTabs, setOpenTabs] = useState<OpenTab[]>([]);
+    const [tabsError, setTabsError] = useState('');
+    const [selectedTabs, setSelectedTabs] = useState<Set<number>>(new Set());
+    const [toast, setToast] = useState('');
+    const [dragged, setDragged] = useState<Dragged | null>(null);
+    const [dropTarget, setDropTarget] = useState<string | null>(null);
+    const searchInput = useRef<HTMLInputElement>(null);
+    const importInput = useRef<HTMLInputElement>(null);
+
+    const notify = useCallback((message: string) => setToast(message), []);
+    useEffect(() => {
+        if (!toast) return;
+        const timer = window.setTimeout(() => setToast(''), 6000);
+        return () => window.clearTimeout(timer);
+    }, [toast]);
+
+    useEffect(() => {
+        const media = window.matchMedia('(prefers-color-scheme: dark)');
+        const apply = () => {
+            const theme = workspace?.settings.theme ?? 'system';
+            document.documentElement.dataset.theme =
+                theme === 'system' ? (media.matches ? 'dark' : 'light') : theme;
+        };
+        apply();
+        media.addEventListener('change', apply);
+        return () => media.removeEventListener('change', apply);
+    }, [workspace?.settings.theme]);
+
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (editor) return;
+            if (
+                (event.metaKey || event.ctrlKey) &&
+                event.key.toLowerCase() === 'k'
+            ) {
+                event.preventDefault();
+                searchInput.current?.focus();
+            }
+            if (event.key === 'Escape') {
+                setZen(false);
+                setQuery('');
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        const onClick = (event: MouseEvent) => {
+            document
+                .querySelectorAll<HTMLDetailsElement>('details.menu[open]')
+                .forEach((menu) => {
+                    if (
+                        event.target instanceof Node &&
+                        !menu.contains(event.target)
+                    )
+                        menu.open = false;
+                });
+        };
+        window.addEventListener('click', onClick);
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('click', onClick);
+        };
+    }, [editor]);
+
+    useEffect(() => {
+        let mounted = true;
+        let initialized = false;
+        const refresh = () => {
+            void readOpenTabs()
+                .then((tabs) => {
+                    if (!mounted) return;
+                    setOpenTabs(tabs);
+                    const firstLoad = !initialized;
+                    setSelectedTabs(
+                        (previous) =>
+                            new Set(
+                                tabs
+                                    .filter(
+                                        (tab) =>
+                                            firstLoad || previous.has(tab.id),
+                                    )
+                                    .map((tab) => tab.id),
+                            ),
+                    );
+                    initialized = true;
+                    setTabsError('');
+                })
+                .catch((cause: unknown) => {
+                    console.error('[myTab] 读取当前标签页失败', cause);
+                    if (mounted)
+                        setTabsError(
+                            '暂时无法读取标签页，请重新加载扩展后重试。',
+                        );
+                });
+        };
+        refresh();
+        const unsubscribe = subscribeTabs(refresh);
+        return () => {
+            mounted = false;
+            unsubscribe();
+        };
+    }, []);
+
+    const commit = async (
+        transform: (current: Workspace) => Workspace,
+    ): Promise<boolean> => {
+        try {
+            await update(transform);
+            return true;
+        } catch (cause) {
+            console.error('[myTab] 保存工作台失败', cause);
+            notify(cause instanceof Error ? cause.message : '保存失败，请重试');
+            return false;
+        }
+    };
+
+    const exportBackup = () => {
+        if (!workspace) return;
+        const url = URL.createObjectURL(
+            new Blob([JSON.stringify(workspace, null, 2)], {
+                type: 'application/json',
+            }),
+        );
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `mytab-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        anchor.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        notify('备份已导出');
+    };
+
+    const importFile = async (file: File | undefined) => {
+        if (!file) return;
+        try {
+            if (file.size > 10 * 1024 * 1024)
+                throw new Error('备份文件超过 10 MB，请选择较小的文件');
+            const value = parseBackup(await file.text());
+            if (!workspace) {
+                // 损坏的本地数据也能通过校验后的备份恢复，不提前覆盖原始数据。
+                if (
+                    window.confirm(
+                        '导入将替换当前全部本地数据，确认恢复这个备份吗？',
+                    )
+                )
+                    await replace(value);
+            } else setEditor({ kind: 'import', value });
+        } catch (cause) {
+            console.error('[myTab] 导入备份失败', cause);
+            notify(
+                '导入失败：请检查文件大小、备份版本和数据格式。当前数据已保留。',
+            );
+        } finally {
+            if (importInput.current) importInput.current.value = '';
+        }
+    };
+
+    const fileInput = (
+        <input
+            ref={importInput}
+            hidden
+            type="file"
+            accept="application/json,.json"
+            aria-label="选择 myTab 备份文件"
+            onChange={(event) => {
+                void importFile(event.target.files?.[0]);
+            }}
+        />
+    );
+    if (!workspace)
+        return (
+            <main className="startup">
+                <img src="./icon.svg" width="52" height="52" alt="myTab" />
+                <h1>myTab</h1>
+                <p role={error ? 'alert' : 'status'}>
+                    {error || '正在整理你的工作台…'}
+                </p>
+                {error && (
+                    <div className="flex gap-2">
+                        <button
+                            className="button secondary"
+                            onClick={() => window.location.reload()}
+                        >
+                            重新加载
+                        </button>
+                        <button
+                            className="button primary"
+                            onClick={() => importInput.current?.click()}
+                        >
+                            导入备份恢复
+                        </button>
+                    </div>
+                )}
+                {fileInput}
+                {toast && <p role="alert">{toast}</p>}
+            </main>
+        );
+
+    const space =
+        workspace.spaces.find((item) => item.id === activeSpaceId) ??
+        workspace.spaces[0];
+    if (!space) return null;
+    const editingSpace =
+        workspace.spaces.find((item) => item.id === editorSpaceId) ?? space;
+    const search = query.trim().toLocaleLowerCase();
+    const groups = (search ? workspace.spaces : [space]).flatMap((item) =>
+        item.collections
+            .map((collection) => ({
+                space: item,
+                collection,
+                bookmarks: collection.bookmarks.filter(
+                    (bookmark) =>
+                        !search ||
+                        `${item.name} ${collection.name} ${bookmark.title} ${bookmark.url}`
+                            .toLocaleLowerCase()
+                            .includes(search),
+                ),
+            }))
+            .filter((group) => !search || group.bookmarks.length > 0),
+    );
+    const bookmarkCount = space.collections.reduce(
+        (sum, collection) => sum + collection.bookmarks.length,
+        0,
+    );
+    const resultCount = groups.reduce(
+        (sum, group) => sum + group.bookmarks.length,
+        0,
+    );
+    const visibleTabs = openTabs.filter((tab) =>
+        `${tab.title} ${tab.url}`
+            .toLocaleLowerCase()
+            .includes(tabQuery.trim().toLocaleLowerCase()),
+    );
+    const selectedOpenTabs = openTabs.filter((tab) => selectedTabs.has(tab.id));
+
+    const edit = (value: Editor, inSpace = space.id) => {
+        setEditorSpaceId(inSpace);
+        setEditor(value);
+    };
+    const chooseSpace = (id: string) => {
+        setActiveSpaceId(id);
+        setQuery('');
+    };
+    const beginDrag = (event: DragEvent, value: Dragged) => {
+        event.dataTransfer.setData(
+            'application/x-mytab',
+            JSON.stringify(value),
+        );
+        event.dataTransfer.effectAllowed =
+            value.kind === 'tab' ? 'copy' : 'move';
+        setDragged(value);
+    };
+    const endDrag = () => {
+        setDragged(null);
+        setDropTarget(null);
+    };
+    const drop = async (
+        event: DragEvent,
+        collectionId: string,
+        beforeId?: string,
+    ) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!dragged || search) return;
+        const value = dragged;
+        endDrag();
+        await commit((current) =>
+            updateSpace(current, space.id, (item) => {
+                if (value.kind === 'bookmark')
+                    return moveBookmark(item, value.id, collectionId, beforeId);
+                if (value.kind === 'collection')
+                    return reorderCollection(item, value.id, collectionId);
+                const tab = openTabs.find(
+                    (item) => String(item.id) === value.id,
+                );
+                return tab
+                    ? {
+                          ...item,
+                          collections: item.collections.map((collection) =>
+                              collection.id === collectionId
+                                  ? appendBookmarks(collection, [tab])
+                                  : collection,
+                          ),
+                      }
+                    : item;
+            }),
+        );
+    };
+    const openAll = async (collection: Collection) => {
+        try {
+            await openCollection(
+                collection.bookmarks.map((bookmark) => bookmark.url),
+            );
+            notify(`已打开 ${collection.bookmarks.length} 个标签页`);
+        } catch (cause) {
+            console.error('[myTab] 批量打开失败', cause);
+            notify(cause instanceof Error ? cause.message : '打开失败，请重试');
+        }
+    };
+
+    return (
+        <div className={`app-shell ${zen ? 'zen' : ''}`}>
+            <aside className="sidebar" aria-label="工作空间">
+                <a
+                    className="brand"
+                    href="./index.html"
+                    aria-label="myTab 首页"
+                >
+                    <img src="./icon.svg" width="36" height="36" alt="" />
+                    <span>
+                        myTab<span className="brand-dot">.</span>
+                    </span>
+                </a>
+                <div className="sidebar-heading">
+                    <span>我的空间</span>
+                    <span className="subtle-count">
+                        {workspace.spaces.length}
+                    </span>
+                </div>
+                <nav className="space-nav">
+                    {workspace.spaces.map((item) => (
+                        <div
+                            className={`space-item ${item.id === space.id ? 'active' : ''} accent-${item.accent}`}
+                            key={item.id}
+                        >
+                            <button
+                                className="space-select"
+                                onClick={() => chooseSpace(item.id)}
+                                aria-current={
+                                    item.id === space.id ? 'page' : undefined
+                                }
+                            >
+                                <span className="space-dot" />
+                                <span>{item.name}</span>
+                                <span className="space-count">
+                                    {item.collections.reduce(
+                                        (sum, collection) =>
+                                            sum + collection.bookmarks.length,
+                                        0,
+                                    )}
+                                </span>
+                            </button>
+                            <Menu label={`管理空间 ${item.name}`}>
+                                <button
+                                    onClick={() =>
+                                        edit(
+                                            { kind: 'space', value: item },
+                                            item.id,
+                                        )
+                                    }
+                                >
+                                    编辑空间
+                                </button>
+                                <button
+                                    className="text-danger"
+                                    disabled={workspace.spaces.length === 1}
+                                    onClick={() =>
+                                        edit(
+                                            {
+                                                kind: 'delete',
+                                                target: 'space',
+                                                id: item.id,
+                                                name: item.name,
+                                            },
+                                            item.id,
+                                        )
+                                    }
+                                >
+                                    删除空间
+                                </button>
+                            </Menu>
+                        </div>
+                    ))}
+                </nav>
+                <button
+                    className="create-space"
+                    onClick={() => edit({ kind: 'space' })}
+                >
+                    <Plus size={17} />
+                    创建新空间
+                </button>
+                <div className="sidebar-bottom">
+                    <div className="little-note">
+                        <Leaf size={22} strokeWidth={1.5} />
+                        <p>
+                            给标签页一个家，
+                            <br />
+                            给思绪一点留白。
+                        </p>
+                    </div>
+                    <button
+                        className="sidebar-action"
+                        onClick={() => edit({ kind: 'settings' })}
+                    >
+                        <Settings2 size={17} />
+                        偏好设置
+                    </button>
+                    <div className="local-status">
+                        <span />
+                        <span>
+                            {saving ? '正在保存…' : '所有数据保存在本地'}
+                        </span>
+                        <ShieldCheck size={13} />
+                    </div>
+                </div>
+            </aside>
+
+            <div className="workspace-shell">
+                <header className="topbar">
+                    <div className="breadcrumb">
+                        <LayoutGrid size={15} />
+                        <span>我的工作台</span>
+                        <ChevronRight size={13} />
+                        <strong>{space.name}</strong>
+                    </div>
+                    <div className="topbar-actions">
+                        <button
+                            className="icon-button mobile-settings"
+                            aria-label="偏好设置"
+                            onClick={() => edit({ kind: 'settings' })}
+                        >
+                            <Settings2 size={17} />
+                        </button>
+                        <span className="today">
+                            {new Intl.DateTimeFormat('zh-CN', {
+                                month: 'long',
+                                day: 'numeric',
+                                weekday: 'long',
+                            }).format(new Date())}
+                        </span>
+                        <span className="avatar" aria-label="本地个人空间">
+                            M
+                        </span>
+                    </div>
+                </header>
+                <main className="workspace-main" id="main-content">
+                    {error && (
+                        <p className="form-error" role="alert">
+                            {error}
+                        </p>
+                    )}
+                    <div className="page-heading">
+                        <div>
+                            <div className="eyebrow">
+                                <span
+                                    className={`heading-dot accent-${space.accent}`}
+                                />
+                                YOUR LITTLE CORNER OF THE INTERNET
+                            </div>
+                            <h1>
+                                {search ? '找到你的好页面' : space.name}
+                                <span className="title-dot">.</span>
+                            </h1>
+                            <p>
+                                {search
+                                    ? `在全部空间中找到 ${resultCount} 个链接`
+                                    : `${space.collections.length} 个分组 · ${bookmarkCount} 个链接，让每一次开始都更从容。`}
+                            </p>
+                        </div>
+                        <button
+                            className={`zen-button ${zen ? 'is-active' : ''}`}
+                            aria-pressed={zen}
+                            onClick={() => setZen(!zen)}
+                            title={zen ? '退出专注模式（Esc）' : '专注模式'}
+                        >
+                            {zen ? (
+                                <Minimize2 size={17} />
+                            ) : (
+                                <Maximize2 size={17} />
+                            )}
+                            <span>{zen ? '退出专注' : '专注模式'}</span>
+                        </button>
+                    </div>
+                    <div className="workspace-toolbar">
+                        <label className="search-field">
+                            <Search size={18} />
+                            <input
+                                ref={searchInput}
+                                value={query}
+                                onChange={(event) =>
+                                    setQuery(event.target.value)
+                                }
+                                placeholder="搜索收藏的标题或网址…"
+                                aria-label="搜索全部空间的收藏"
+                            />
+                            {query ? (
+                                <button
+                                    className="icon-button"
+                                    aria-label="清除搜索"
+                                    onClick={() => setQuery('')}
+                                >
+                                    <X size={15} />
+                                </button>
+                            ) : (
+                                <kbd>
+                                    <Command size={11} /> K
+                                </kbd>
+                            )}
+                        </label>
+                        <div className="view-switch" aria-label="链接显示方式">
+                            <button
+                                className={view === 'grid' ? 'selected' : ''}
+                                onClick={() => setView('grid')}
+                                aria-label="宫格视图"
+                                aria-pressed={view === 'grid'}
+                            >
+                                <LayoutGrid size={17} />
+                            </button>
+                            <button
+                                className={view === 'list' ? 'selected' : ''}
+                                onClick={() => setView('list')}
+                                aria-label="列表视图"
+                                aria-pressed={view === 'list'}
+                            >
+                                <List size={18} />
+                            </button>
+                        </div>
+                        <button
+                            className="button primary add-collection"
+                            onClick={() => edit({ kind: 'collection' })}
+                        >
+                            <Plus size={17} />
+                            <span>新建分组</span>
+                        </button>
+                    </div>
+
+                    <div className={`collections view-${view}`}>
+                        {groups.map(
+                            (
+                                { space: groupSpace, collection, bookmarks },
+                                index,
+                            ) => (
+                                <section
+                                    key={collection.id}
+                                    className={`collection accent-${accents[index % accents.length]?.value} ${dropTarget === collection.id ? 'drop-target' : ''}`}
+                                    aria-label={collection.name}
+                                    onDragOver={(event) => {
+                                        if (dragged && !search) {
+                                            event.preventDefault();
+                                            setDropTarget(collection.id);
+                                        }
+                                    }}
+                                    onDrop={(event) => {
+                                        void drop(event, collection.id);
+                                    }}
+                                >
+                                    <div className="collection-heading">
+                                        <div className="collection-name">
+                                            <span
+                                                className="collection-drag"
+                                                draggable={!search}
+                                                onDragStart={(event) =>
+                                                    beginDrag(event, {
+                                                        kind: 'collection',
+                                                        id: collection.id,
+                                                    })
+                                                }
+                                                onDragEnd={endDrag}
+                                                title="拖动调整分组顺序"
+                                            >
+                                                <GripVertical size={17} />
+                                            </span>
+                                            <span className="folder-icon">
+                                                <Folder
+                                                    size={17}
+                                                    strokeWidth={1.8}
+                                                />
+                                            </span>
+                                            <h2>{collection.name}</h2>
+                                            <span className="collection-count">
+                                                {collection.bookmarks.length}
+                                            </span>
+                                            {search && (
+                                                <button
+                                                    className="search-space"
+                                                    onClick={() =>
+                                                        chooseSpace(
+                                                            groupSpace.id,
+                                                        )
+                                                    }
+                                                >
+                                                    {groupSpace.name}
+                                                    <ChevronRight size={12} />
+                                                </button>
+                                            )}
+                                        </div>
+                                        <div className="collection-actions">
+                                            <button
+                                                className="icon-button open-all"
+                                                title="打开分组内全部链接"
+                                                aria-label={`打开 ${collection.name} 的全部链接`}
+                                                disabled={
+                                                    !collection.bookmarks.length
+                                                }
+                                                onClick={() => {
+                                                    void openAll(collection);
+                                                }}
+                                            >
+                                                <SquareArrowOutUpRight
+                                                    size={15}
+                                                />
+                                            </button>
+                                            <Menu
+                                                label={`管理分组 ${collection.name}`}
+                                            >
+                                                <button
+                                                    onClick={() =>
+                                                        edit(
+                                                            {
+                                                                kind: 'collection',
+                                                                value: collection,
+                                                            },
+                                                            groupSpace.id,
+                                                        )
+                                                    }
+                                                >
+                                                    重命名分组
+                                                </button>
+                                                <button
+                                                    disabled={
+                                                        groupSpace
+                                                            .collections[0]
+                                                            ?.id ===
+                                                        collection.id
+                                                    }
+                                                    onClick={() => {
+                                                        const previous =
+                                                            groupSpace
+                                                                .collections[
+                                                                groupSpace.collections.findIndex(
+                                                                    (item) =>
+                                                                        item.id ===
+                                                                        collection.id,
+                                                                ) - 1
+                                                            ];
+                                                        if (previous)
+                                                            void commit(
+                                                                (current) =>
+                                                                    updateSpace(
+                                                                        current,
+                                                                        groupSpace.id,
+                                                                        (
+                                                                            item,
+                                                                        ) =>
+                                                                            reorderCollection(
+                                                                                item,
+                                                                                collection.id,
+                                                                                previous.id,
+                                                                            ),
+                                                                    ),
+                                                            );
+                                                    }}
+                                                >
+                                                    <ArrowUp size={14} />
+                                                    上移分组
+                                                </button>
+                                                <button
+                                                    disabled={
+                                                        groupSpace.collections.at(
+                                                            -1,
+                                                        )?.id === collection.id
+                                                    }
+                                                    onClick={() => {
+                                                        const next =
+                                                            groupSpace
+                                                                .collections[
+                                                                groupSpace.collections.findIndex(
+                                                                    (item) =>
+                                                                        item.id ===
+                                                                        collection.id,
+                                                                ) + 1
+                                                            ];
+                                                        if (next)
+                                                            void commit(
+                                                                (current) =>
+                                                                    updateSpace(
+                                                                        current,
+                                                                        groupSpace.id,
+                                                                        (
+                                                                            item,
+                                                                        ) =>
+                                                                            reorderCollection(
+                                                                                item,
+                                                                                next.id,
+                                                                                collection.id,
+                                                                            ),
+                                                                    ),
+                                                            );
+                                                    }}
+                                                >
+                                                    <ArrowDown size={14} />
+                                                    下移分组
+                                                </button>
+                                                <button
+                                                    className="text-danger"
+                                                    onClick={() =>
+                                                        edit(
+                                                            {
+                                                                kind: 'delete',
+                                                                target: 'collection',
+                                                                id: collection.id,
+                                                                name: collection.name,
+                                                            },
+                                                            groupSpace.id,
+                                                        )
+                                                    }
+                                                >
+                                                    <Trash2 size={14} />
+                                                    删除分组
+                                                </button>
+                                            </Menu>
+                                        </div>
+                                    </div>
+                                    <div className="bookmark-grid">
+                                        {bookmarks.map((bookmark) => (
+                                            <article
+                                                className={`bookmark ${dragged?.id === bookmark.id ? 'dragging' : ''}`}
+                                                key={bookmark.id}
+                                                draggable={!search}
+                                                onDragStart={(event) =>
+                                                    beginDrag(event, {
+                                                        kind: 'bookmark',
+                                                        id: bookmark.id,
+                                                    })
+                                                }
+                                                onDragEnd={endDrag}
+                                                onDragOver={(event) => {
+                                                    if (
+                                                        dragged?.kind ===
+                                                        'bookmark'
+                                                    ) {
+                                                        event.preventDefault();
+                                                        event.stopPropagation();
+                                                        setDropTarget(
+                                                            collection.id,
+                                                        );
+                                                    }
+                                                }}
+                                                onDrop={(event) => {
+                                                    if (
+                                                        dragged?.kind ===
+                                                        'bookmark'
+                                                    )
+                                                        void drop(
+                                                            event,
+                                                            collection.id,
+                                                            bookmark.id,
+                                                        );
+                                                }}
+                                            >
+                                                <a
+                                                    href={bookmark.url}
+                                                    target={
+                                                        workspace.settings
+                                                            .openInNewTab
+                                                            ? '_blank'
+                                                            : undefined
+                                                    }
+                                                    rel="noreferrer"
+                                                    title={bookmark.url}
+                                                    draggable={false}
+                                                >
+                                                    <SiteIcon
+                                                        url={bookmark.url}
+                                                    />
+                                                    <span className="bookmark-copy">
+                                                        <strong>
+                                                            {bookmark.title}
+                                                        </strong>
+                                                        <span>
+                                                            {new URL(
+                                                                bookmark.url,
+                                                            ).hostname.replace(
+                                                                /^www\./,
+                                                                '',
+                                                            )}
+                                                        </span>
+                                                    </span>
+                                                    <ArrowUpRight
+                                                        className="bookmark-arrow"
+                                                        size={14}
+                                                    />
+                                                </a>
+                                                <Menu
+                                                    label={`管理链接 ${bookmark.title}`}
+                                                >
+                                                    <button
+                                                        onClick={() =>
+                                                            edit(
+                                                                {
+                                                                    kind: 'bookmark',
+                                                                    collectionId:
+                                                                        collection.id,
+                                                                    value: bookmark,
+                                                                },
+                                                                groupSpace.id,
+                                                            )
+                                                        }
+                                                    >
+                                                        编辑 / 移动链接
+                                                    </button>
+                                                    <button
+                                                        className="text-danger"
+                                                        onClick={() =>
+                                                            edit(
+                                                                {
+                                                                    kind: 'delete',
+                                                                    target: 'bookmark',
+                                                                    id: bookmark.id,
+                                                                    name: bookmark.title,
+                                                                    collectionId:
+                                                                        collection.id,
+                                                                },
+                                                                groupSpace.id,
+                                                            )
+                                                        }
+                                                    >
+                                                        删除链接
+                                                    </button>
+                                                </Menu>
+                                            </article>
+                                        ))}
+                                        <button
+                                            className="add-bookmark"
+                                            onClick={() =>
+                                                edit(
+                                                    {
+                                                        kind: 'bookmark',
+                                                        collectionId:
+                                                            collection.id,
+                                                    },
+                                                    groupSpace.id,
+                                                )
+                                            }
+                                        >
+                                            <Plus size={16} />
+                                            <span>添加链接</span>
+                                        </button>
+                                    </div>
+                                </section>
+                            ),
+                        )}
+                        {!groups.length && (
+                            <div className="empty-workspace">
+                                <span className="empty-icon">
+                                    {search ? (
+                                        <Search size={30} />
+                                    ) : (
+                                        <FolderPlus size={30} />
+                                    )}
+                                </span>
+                                <h2>
+                                    {search
+                                        ? '还没有找到这个页面'
+                                        : '留一点空间，给新的可能'}
+                                </h2>
+                                <p>
+                                    {search
+                                        ? '试试其他标题、网址或分组名称。'
+                                        : '创建第一个分组，把常用网页和灵感放进来。'}
+                                </p>
+                                <button
+                                    className="button primary"
+                                    onClick={() =>
+                                        search
+                                            ? setQuery('')
+                                            : edit({ kind: 'collection' })
+                                    }
+                                >
+                                    {search ? '清除搜索' : '创建第一个分组'}
+                                    <Plus size={16} />
+                                </button>
+                            </div>
+                        )}
+                        {!search && groups.length > 0 && (
+                            <button
+                                className="new-collection-placeholder"
+                                onClick={() => edit({ kind: 'collection' })}
+                            >
+                                <Plus size={18} />
+                                <span>新建一个分组</span>
+                                <span className="placeholder-note">
+                                    给新的灵感留个位置
+                                </span>
+                            </button>
+                        )}
+                    </div>
+                    <footer className="workspace-footer">
+                        <span>
+                            <GripVertical size={14} />
+                            拖动链接和分组，按你的方式整理
+                        </span>
+                        <span>
+                            少一点杂乱，多一点专注 <Sparkles size={13} />
+                        </span>
+                    </footer>
+                </main>
+            </div>
+
+            <aside className="tabs-panel" aria-label="当前标签页">
+                <div className="tabs-panel-heading">
+                    <div>
+                        <span className="live-dot" />
+                        <h2>当前标签页</h2>
+                        <span className="subtle-count">{openTabs.length}</span>
+                    </div>
+                    <button
+                        className="icon-button"
+                        title="保存所选标签页"
+                        aria-label="保存所选标签页"
+                        disabled={!selectedOpenTabs.length}
+                        onClick={() =>
+                            edit({ kind: 'save-tabs', tabs: selectedOpenTabs })
+                        }
+                    >
+                        <ArrowDownToLine size={18} />
+                    </button>
+                </div>
+                <p className="tabs-intro">把正在进行的事，好好收起来。</p>
+                <label className="search-field tabs-search">
+                    <Search size={15} />
+                    <input
+                        aria-label="搜索当前标签页"
+                        value={tabQuery}
+                        onChange={(event) => setTabQuery(event.target.value)}
+                        placeholder="查找打开的标签页…"
+                    />
+                </label>
+                {isExtension && openTabs.length > 0 && (
+                    <div className="tabs-selection">
+                        <label>
+                            <input
+                                type="checkbox"
+                                checked={
+                                    visibleTabs.length > 0 &&
+                                    visibleTabs.every((tab) =>
+                                        selectedTabs.has(tab.id),
+                                    )
+                                }
+                                onChange={(event) => {
+                                    const checked = event.target.checked;
+                                    setSelectedTabs((previous) => {
+                                        const next = new Set(previous);
+                                        for (const tab of visibleTabs) {
+                                            if (checked) next.add(tab.id);
+                                            else next.delete(tab.id);
+                                        }
+                                        return next;
+                                    });
+                                }}
+                            />
+                            全选{tabQuery ? '搜索结果' : ''}
+                        </label>
+                        <span>已选 {selectedTabs.size} 项</span>
+                    </div>
+                )}
+                <div className="open-tabs">
+                    {visibleTabs.map((tab) => (
+                        <div
+                            className="open-tab"
+                            key={tab.id}
+                            draggable
+                            onDragStart={(event) =>
+                                beginDrag(event, {
+                                    kind: 'tab',
+                                    id: String(tab.id),
+                                })
+                            }
+                            onDragEnd={endDrag}
+                        >
+                            <input
+                                type="checkbox"
+                                aria-label={`选择标签页 ${tab.title}`}
+                                checked={selectedTabs.has(tab.id)}
+                                onChange={(event) => {
+                                    const checked = event.target.checked;
+                                    setSelectedTabs((previous) => {
+                                        const next = new Set(previous);
+                                        if (checked) next.add(tab.id);
+                                        else next.delete(tab.id);
+                                        return next;
+                                    });
+                                }}
+                            />
+                            <button
+                                className="open-tab-link"
+                                title={tab.url}
+                                onClick={() => {
+                                    void chrome.tabs
+                                        .update(tab.id, { active: true })
+                                        .catch((cause: unknown) => {
+                                            console.error(
+                                                '[myTab] 切换标签页失败',
+                                                cause,
+                                            );
+                                            notify(
+                                                '这个标签页已关闭，请重新选择',
+                                            );
+                                        });
+                                }}
+                            >
+                                <SiteIcon url={tab.url} />
+                                <span>
+                                    <strong>{tab.title}</strong>
+                                    <small>
+                                        {new URL(tab.url).hostname.replace(
+                                            /^www\./,
+                                            '',
+                                        )}
+                                    </small>
+                                </span>
+                                <ExternalLink size={12} />
+                            </button>
+                        </div>
+                    ))}
+                    {(!isExtension ||
+                        !openTabs.length ||
+                        (!visibleTabs.length && tabQuery) ||
+                        tabsError) && (
+                        <div className="tabs-empty">
+                            <div className="tab-illustration">
+                                <span />
+                                <span />
+                                <span />
+                                <Link2 size={21} />
+                            </div>
+                            <h3>
+                                {tabsError
+                                    ? '读取标签页失败'
+                                    : !isExtension
+                                      ? '让浏览器和工作台连起来'
+                                      : tabQuery
+                                        ? '没有匹配的标签页'
+                                        : '此刻，清清爽爽'}
+                            </h3>
+                            <p>
+                                {tabsError ||
+                                    (!isExtension
+                                        ? '在 Chrome 中加载 myTab 扩展，即可在这里查看、拖入和保存当前窗口的网页。'
+                                        : tabQuery
+                                          ? '换一个关键词再试试。'
+                                          : '打开一些网页，它们就会出现在这里。')}
+                            </p>
+                            {!isExtension && (
+                                <span className="preview-badge">
+                                    <CircleHelp size={13} />
+                                    当前为网页预览
+                                </span>
+                            )}
+                        </div>
+                    )}
+                </div>
+                <div className="tabs-bottom">
+                    <button
+                        className="button primary save-tabs"
+                        disabled={!selectedOpenTabs.length}
+                        onClick={() =>
+                            edit({ kind: 'save-tabs', tabs: selectedOpenTabs })
+                        }
+                    >
+                        <Download size={16} />
+                        保存所选标签页
+                        {selectedOpenTabs.length > 0 && (
+                            <span>{selectedOpenTabs.length}</span>
+                        )}
+                    </button>
+                    <p>
+                        <Check size={12} />
+                        保存后保留原标签页
+                    </p>
+                </div>
+            </aside>
+            {fileInput}
+            {editor && (
+                <EditorDialog
+                    key={`${editor.kind}:${editorSpaceId ?? ''}`}
+                    editor={editor}
+                    workspace={workspace}
+                    space={editingSpace}
+                    saving={saving}
+                    onCommit={commit}
+                    onReplace={async (value) => {
+                        try {
+                            await replace(value);
+                            setActiveSpaceId(value.spaces[0]?.id ?? '');
+                            setQuery('');
+                            notify('备份已导入');
+                            return true;
+                        } catch (cause) {
+                            console.error('[myTab] 写入备份失败', cause);
+                            notify('导入保存失败，当前数据已保留');
+                            return false;
+                        }
+                    }}
+                    onClose={() => setEditor(null)}
+                    onSelectSpace={chooseSpace}
+                    onExport={exportBackup}
+                    onImport={() => importInput.current?.click()}
+                />
+            )}
+            {toast && (
+                <div className="toast" role="status">
+                    <Check size={17} />
+                    <span>{toast}</span>
+                    <button
+                        className="icon-button"
+                        aria-label="关闭提示"
+                        onClick={() => setToast('')}
+                    >
+                        <X size={15} />
+                    </button>
+                </div>
+            )}
+            <div className="sr-only" aria-live="polite">
+                {saving ? '正在保存' : '已就绪'}
+            </div>
+        </div>
+    );
+}

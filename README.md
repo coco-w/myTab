@@ -1,4 +1,58 @@
-# agents
-Personal AI Agents and Skills
+# myTab
 
-- [scene-icon](skills/scene-icon/SKILL.md) — Hand-drawn scene illustration icons with artwork refinement, coordinated variants, and iOS export validation. Link or install the complete skill directory into the host's skills directory, then invoke `$scene-icon`.
+一个本地保存数据的 Chrome 新标签页工作台。参考 [TabTab](https://www.tabtab.xyz/zh) 的空间、分组和三栏布局，自行实现核心交互。
+
+支持工作空间、分组和链接的增删改，跨空间搜索，链接跨分组拖拽与排序，分组排序和批量打开，当前窗口标签页选择、拖入和批量保存，以及 JSON 备份导入导出。提供宫格 / 列表视图、专注模式和浅色 / 深色 / 跟随系统主题。首次打开内置可删除的示例收藏。
+
+本版本专注本地使用；GitHub Gist / WebDAV 同步、多语言和 Firefox 适配尚未实现。
+
+## 开发与构建
+
+使用 Node.js 当前 LTS（初始化时为 26）和 pnpm 11。
+
+```sh
+pnpm install
+pnpm dev
+pnpm build
+```
+
+`pnpm dev` 启动网页预览。普通网页中无法读取浏览器标签页，预览数据与扩展数据相互独立。
+
+## 安装扩展
+
+1. 运行 `pnpm build`。
+2. 在 Chrome 中打开 `chrome://extensions`，启用「开发者模式」。
+3. 点击「加载已解压的扩展程序」，选择本项目的 `dist` 目录。
+4. 新建标签页进入工作台；如 Chrome 提示新标签页被替换，选择保留更改。
+
+修改代码后重新构建，在扩展管理页面点击刷新，并重新加载工作台。
+
+## 使用与数据
+
+- 左侧切换工作空间，中间管理收藏，右侧显示当前窗口的 HTTP / HTTPS 标签页。保存后保留原标签页，相同分组内按完整网址去重。
+- 拖动链接到分组可以移动 / 排序；拖动分组标题旁的手柄可以排序。也可通过链接编辑框选择目标分组，通过分组菜单上移 / 下移。
+- `Ctrl / Cmd + K` 聚焦跨空间搜索，`Esc` 清除搜索或退出专注模式。
+- 「偏好设置」可切换主题、选择链接打开方式，以及导出 / 导入备份。导入会先验证格式，确认后替换全部数据。
+- 扩展使用 `chrome.storage.local`，网页预览使用 `localStorage`，不请求外部图标服务，不上传收藏。多个工作台使用 Web Locks 串行写入，并同步其他页面的变更。
+- `tabs` 权限用于读取当前窗口标签页标题和网址；`storage` 权限用于保存收藏与偏好设置。卸载扩展会清除扩展数据，请提前导出备份。
+
+## 检查
+
+```sh
+pnpm lint
+pnpm build
+pnpm test:workspace
+```
+
+`test:workspace` 仅执行 `src/lib/workspace.test.ts`，内部并发为 1；通过 systemd 用户 scope 限制内存 6 GiB、交换空间 1 GiB、时间 10 分钟。无法建立受限 scope 时停止执行，不直接运行测试。测试覆盖导入校验、危险链接拒绝、批量去重、拖拽排序和数据保留。
+
+## 代码位置
+
+- `public/manifest.json`：Chrome Manifest V3、新标签页入口与权限。
+- `src/workspace.page.tsx`：工作台布局、搜索、拖拽和标签页交互。
+- `src/components/`：编辑、设置和确认对话框。
+- `src/lib/workspace.ts`：数据结构、备份校验和收藏操作。
+- `src/lib/storage.ts`：本地存储、并发写入和跨页面通知。
+- `src/lib/tabs.ts`：Chrome 标签页 API。
+
+仓库原有的开发规范及 `skills/` 目录予以保留。

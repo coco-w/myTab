@@ -9,6 +9,8 @@ node_modules
 *.tmp
 .DS_Store
 thumbs.db
+dist/
+*.tsbuildinfo
 
 !.codex/config.toml
 !.codex/rules/

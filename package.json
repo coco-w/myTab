@@ -1,0 +1,36 @@
+{
+  "name": "mytab",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@11.21.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint src vite.config.ts && prettier --check src public index.html vite.config.ts tsconfig*.json package.json README.md",
+    "preview": "vite preview",
+    "test:workspace": "systemd-run --user --scope --collect -p MemoryMax=6G -p MemorySwapMax=1G -p OOMPolicy=kill -- timeout --signal=TERM --kill-after=10s 10m node --test --test-concurrency=1 src/lib/workspace.test.ts"
+  },
+  "dependencies": {
+    "lucide-react": "^1.85.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tsconfig/node26": "^26.0.2",
+    "@tsconfig/strictest": "^2.0.9",
+    "@types/chrome": "^0.3.9",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@yeliex/tsconfig": "^1.0.0",
+    "oxlint": "^1.94.0",
+    "prettier": "^3.10.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
+  }
+}
