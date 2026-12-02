@@ -276,7 +276,11 @@ export function EditorDialog({
                         };
                     });
                 case 'settings':
-                    return { ...current, settings: { theme, openInNewTab } };
+                    // 外观设置只修改当前表单字段，保留两侧面板的开关状态。
+                    return {
+                        ...current,
+                        settings: { ...current.settings, theme, openInNewTab },
+                    };
                 case 'delete':
                     if (editor.target === 'space') {
                         if (current.spaces.length === 1)
@@ -328,15 +332,9 @@ export function EditorDialog({
                       ? '导入备份'
                       : '偏好设置';
     const description =
-        editor.kind === 'space'
-            ? '为不同的工作、兴趣和生活，留一个专属空间。'
-            : editor.kind === 'collection'
-              ? '把有关联的网页放在一起，下次接着开始。'
-              : editor.kind === 'save-tabs'
-                ? '相同网址会自动去重，原标签页将保留。'
-                : editor.kind === 'bookmark'
-                  ? '收好这个页面，留给下一次需要的自己。'
-                  : undefined;
+        editor.kind === 'save-tabs'
+            ? '相同网址会自动去重，原标签页将保留。'
+            : undefined;
 
     return (
         <Dialog title={title} description={description} onClose={close}>

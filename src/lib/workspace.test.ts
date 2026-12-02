@@ -137,3 +137,23 @@ test('对最新工作台修改一个空间时，保留其他空间和偏好设�
         /工作空间已被其他页面删除/,
     );
 });
+
+test('旧备份补齐布局选项，已保存的左右栏状态可往返导入', () => {
+    const workspace = createInitialWorkspace();
+    const legacy = {
+        ...workspace,
+        settings: { theme: 'dark', openInNewTab: false },
+    };
+    const restored = parseBackup(JSON.stringify(legacy));
+    assert.equal(restored.settings.sidebarCollapsed, false);
+    assert.equal(restored.settings.showTabsPanel, true);
+    assert.equal(restored.settings.theme, 'dark');
+    assert.equal(restored.settings.openInNewTab, false);
+    assert.deepEqual(restored.spaces, workspace.spaces);
+
+    restored.settings.sidebarCollapsed = true;
+    restored.settings.showTabsPanel = false;
+    const imported = parseBackup(JSON.stringify(restored));
+    assert.deepEqual(imported, restored);
+    assert.equal(imported.spaces[0]?.collections[0]?.bookmarks.length, 4);
+});

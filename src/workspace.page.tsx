@@ -8,12 +8,10 @@ import {
 } from 'react';
 import {
     ArrowDown,
-    ArrowDownToLine,
     ArrowUp,
     ArrowUpRight,
     Check,
     ChevronRight,
-    CircleHelp,
     Command,
     Download,
     ExternalLink,
@@ -21,26 +19,21 @@ import {
     FolderPlus,
     GripVertical,
     LayoutGrid,
-    Leaf,
-    Link2,
     List,
     Maximize2,
     Minimize2,
     MoreHorizontal,
+    PanelLeftClose,
+    PanelLeftOpen,
+    PanelRight,
     Plus,
     Search,
     Settings2,
-    ShieldCheck,
-    Sparkles,
     SquareArrowOutUpRight,
     Trash2,
     X,
 } from 'lucide-react';
-import {
-    accents,
-    EditorDialog,
-    type Editor,
-} from './components/editor-dialog.tsx';
+import { EditorDialog, type Editor } from './components/editor-dialog.tsx';
 import {
     appendBookmarks,
     moveBookmark,
@@ -63,15 +56,9 @@ type Dragged = { kind: 'bookmark' | 'collection' | 'tab'; id: string };
 
 function SiteIcon({ url }: { url: string }) {
     const hostname = new URL(url).hostname.replace(/^www\./, '');
-    const palette = ['terra', 'sage', 'blue', 'violet', 'gold'];
-    const color =
-        palette[
-            [...hostname].reduce((sum, char) => sum + char.charCodeAt(0), 0) %
-                palette.length
-        ];
     // 使用本地字母图标，不向第三方图标服务发送收藏的网址。
     return (
-        <span className={`site-icon accent-${color}`} aria-hidden="true">
+        <span className="site-icon" aria-hidden="true">
             {hostname[0]?.toUpperCase()}
         </span>
     );
@@ -114,6 +101,8 @@ export default function WorkspacePage() {
     const [dropTarget, setDropTarget] = useState<string | null>(null);
     const searchInput = useRef<HTMLInputElement>(null);
     const importInput = useRef<HTMLInputElement>(null);
+    const sidebarCollapsed = workspace?.settings.sidebarCollapsed ?? false;
+    const tabsVisible = Boolean(workspace?.settings.showTabsPanel) && !zen;
 
     const notify = useCallback((message: string) => setToast(message), []);
     useEffect(() => {
@@ -169,6 +158,8 @@ export default function WorkspacePage() {
     }, [editor]);
 
     useEffect(() => {
+        // 面板关闭或进入专注模式时取消订阅，不继续读取浏览器标签页。
+        if (!tabsVisible) return;
         let mounted = true;
         let initialized = false;
         const refresh = () => {
@@ -205,7 +196,7 @@ export default function WorkspacePage() {
             mounted = false;
             unsubscribe();
         };
-    }, []);
+    }, [tabsVisible]);
 
     const commit = async (
         transform: (current: Workspace) => Workspace,
@@ -404,20 +395,22 @@ export default function WorkspacePage() {
     };
 
     return (
-        <div className={`app-shell ${zen ? 'zen' : ''}`}>
-            <aside className="sidebar" aria-label="工作空间">
+        <div
+            className={`app-shell ${zen ? 'zen' : ''}`}
+            data-sidebar-collapsed={sidebarCollapsed}
+            data-tabs-open={tabsVisible}
+        >
+            <aside className="sidebar" id="space-sidebar" aria-label="工作空间">
                 <a
                     className="brand"
                     href="./index.html"
                     aria-label="myTab 首页"
                 >
-                    <img src="./icon.svg" width="36" height="36" alt="" />
-                    <span>
-                        myTab<span className="brand-dot">.</span>
-                    </span>
+                    <img src="./icon.svg" width="28" height="28" alt="" />
+                    <span>myTab</span>
                 </a>
                 <div className="sidebar-heading">
-                    <span>我的空间</span>
+                    <span>工作空间</span>
                     <span className="subtle-count">
                         {workspace.spaces.length}
                     </span>
@@ -431,11 +424,17 @@ export default function WorkspacePage() {
                             <button
                                 className="space-select"
                                 onClick={() => chooseSpace(item.id)}
+                                aria-label={item.name}
+                                title={item.name}
                                 aria-current={
                                     item.id === space.id ? 'page' : undefined
                                 }
                             >
-                                <span className="space-dot" />
+                                <span className="space-dot" aria-hidden="true">
+                                    {sidebarCollapsed
+                                        ? [...item.name][0]
+                                        : null}
+                                </span>
                                 <span>{item.name}</span>
                                 <span className="space-count">
                                     {item.collections.reduce(
@@ -479,63 +478,112 @@ export default function WorkspacePage() {
                 </nav>
                 <button
                     className="create-space"
+                    aria-label="创建新空间"
+                    title="创建新空间"
                     onClick={() => edit({ kind: 'space' })}
                 >
                     <Plus size={17} />
-                    创建新空间
+                    <span>创建新空间</span>
                 </button>
-                <div className="sidebar-bottom">
-                    <div className="little-note">
-                        <Leaf size={22} strokeWidth={1.5} />
-                        <p>
-                            给标签页一个家，
-                            <br />
-                            给思绪一点留白。
-                        </p>
-                    </div>
-                    <button
-                        className="sidebar-action"
-                        onClick={() => edit({ kind: 'settings' })}
-                    >
-                        <Settings2 size={17} />
-                        偏好设置
-                    </button>
-                    <div className="local-status">
-                        <span />
-                        <span>
-                            {saving ? '正在保存…' : '所有数据保存在本地'}
-                        </span>
-                        <ShieldCheck size={13} />
-                    </div>
-                </div>
             </aside>
 
             <div className="workspace-shell">
                 <header className="topbar">
                     <div className="breadcrumb">
-                        <LayoutGrid size={15} />
-                        <span>我的工作台</span>
-                        <ChevronRight size={13} />
-                        <strong>{space.name}</strong>
+                        <button
+                            className="icon-button"
+                            aria-label={
+                                sidebarCollapsed || zen
+                                    ? '展开工作空间栏'
+                                    : '收起工作空间栏'
+                            }
+                            title={
+                                sidebarCollapsed || zen
+                                    ? '展开工作空间栏'
+                                    : '收起工作空间栏'
+                            }
+                            aria-expanded={!sidebarCollapsed && !zen}
+                            aria-controls="space-sidebar"
+                            disabled={saving}
+                            onClick={() => {
+                                if (zen) setZen(false);
+                                void commit((current) => ({
+                                    ...current,
+                                    settings: {
+                                        ...current.settings,
+                                        sidebarCollapsed: zen
+                                            ? false
+                                            : !current.settings
+                                                  .sidebarCollapsed,
+                                    },
+                                }));
+                            }}
+                        >
+                            {sidebarCollapsed || zen ? (
+                                <PanelLeftOpen size={18} />
+                            ) : (
+                                <PanelLeftClose size={18} />
+                            )}
+                        </button>
+                        <h1>{search ? '搜索结果' : space.name}</h1>
+                        <span className="workspace-count">
+                            {search
+                                ? `${resultCount} 个链接`
+                                : `${space.collections.length} 个分组 · ${bookmarkCount} 个链接`}
+                        </span>
                     </div>
                     <div className="topbar-actions">
                         <button
-                            className="icon-button mobile-settings"
+                            className="icon-button"
+                            aria-label={zen ? '退出专注模式' : '进入专注模式'}
+                            title={zen ? '退出专注模式（Esc）' : '专注模式'}
+                            aria-pressed={zen}
+                            onClick={() => setZen(!zen)}
+                        >
+                            {zen ? (
+                                <Minimize2 size={17} />
+                            ) : (
+                                <Maximize2 size={17} />
+                            )}
+                        </button>
+                        <button
+                            className="icon-button"
                             aria-label="偏好设置"
+                            title="偏好设置"
                             onClick={() => edit({ kind: 'settings' })}
                         >
                             <Settings2 size={17} />
                         </button>
-                        <span className="today">
-                            {new Intl.DateTimeFormat('zh-CN', {
-                                month: 'long',
-                                day: 'numeric',
-                                weekday: 'long',
-                            }).format(new Date())}
-                        </span>
-                        <span className="avatar" aria-label="本地个人空间">
-                            M
-                        </span>
+                        <button
+                            className={`icon-button panel-toggle ${tabsVisible ? 'selected' : ''}`}
+                            aria-label={
+                                tabsVisible
+                                    ? '关闭当前标签页栏'
+                                    : '显示当前标签页栏'
+                            }
+                            title={
+                                tabsVisible
+                                    ? '关闭当前标签页栏'
+                                    : '显示当前标签页栏'
+                            }
+                            aria-expanded={tabsVisible}
+                            aria-controls="open-tabs-panel"
+                            disabled={saving}
+                            onClick={() => {
+                                if (zen) setZen(false);
+                                void commit((current) => ({
+                                    ...current,
+                                    settings: {
+                                        ...current.settings,
+                                        showTabsPanel: zen
+                                            ? true
+                                            : !current.settings.showTabsPanel,
+                                    },
+                                }));
+                            }}
+                        >
+                            <PanelRight size={18} />
+                        </button>
                     </div>
                 </header>
                 <main className="workspace-main" id="main-content">
@@ -544,38 +592,6 @@ export default function WorkspacePage() {
                             {error}
                         </p>
                     )}
-                    <div className="page-heading">
-                        <div>
-                            <div className="eyebrow">
-                                <span
-                                    className={`heading-dot accent-${space.accent}`}
-                                />
-                                YOUR LITTLE CORNER OF THE INTERNET
-                            </div>
-                            <h1>
-                                {search ? '找到你的好页面' : space.name}
-                                <span className="title-dot">.</span>
-                            </h1>
-                            <p>
-                                {search
-                                    ? `在全部空间中找到 ${resultCount} 个链接`
-                                    : `${space.collections.length} 个分组 · ${bookmarkCount} 个链接，让每一次开始都更从容。`}
-                            </p>
-                        </div>
-                        <button
-                            className={`zen-button ${zen ? 'is-active' : ''}`}
-                            aria-pressed={zen}
-                            onClick={() => setZen(!zen)}
-                            title={zen ? '退出专注模式（Esc）' : '专注模式'}
-                        >
-                            {zen ? (
-                                <Minimize2 size={17} />
-                            ) : (
-                                <Maximize2 size={17} />
-                            )}
-                            <span>{zen ? '退出专注' : '专注模式'}</span>
-                        </button>
-                    </div>
                     <div className="workspace-toolbar">
                         <label className="search-field">
                             <Search size={18} />
@@ -585,7 +601,7 @@ export default function WorkspacePage() {
                                 onChange={(event) =>
                                     setQuery(event.target.value)
                                 }
-                                placeholder="搜索收藏的标题或网址…"
+                                placeholder="搜索所有空间的收藏…"
                                 aria-label="搜索全部空间的收藏"
                             />
                             {query ? (
@@ -631,13 +647,10 @@ export default function WorkspacePage() {
 
                     <div className={`collections view-${view}`}>
                         {groups.map(
-                            (
-                                { space: groupSpace, collection, bookmarks },
-                                index,
-                            ) => (
+                            ({ space: groupSpace, collection, bookmarks }) => (
                                 <section
                                     key={collection.id}
-                                    className={`collection accent-${accents[index % accents.length]?.value} ${dropTarget === collection.id ? 'drop-target' : ''}`}
+                                    className={`collection ${dropTarget === collection.id ? 'drop-target' : ''}`}
                                     aria-label={collection.name}
                                     onDragOver={(event) => {
                                         if (dragged && !search) {
@@ -955,14 +968,12 @@ export default function WorkspacePage() {
                                     )}
                                 </span>
                                 <h2>
-                                    {search
-                                        ? '还没有找到这个页面'
-                                        : '留一点空间，给新的可能'}
+                                    {search ? '没有找到匹配的链接' : '暂无分组'}
                                 </h2>
                                 <p>
                                     {search
-                                        ? '试试其他标题、网址或分组名称。'
-                                        : '创建第一个分组，把常用网页和灵感放进来。'}
+                                        ? '试试其他关键词。'
+                                        : '创建分组后可以添加链接或保存当前标签页。'}
                                 </p>
                                 <button
                                     className="button primary"
@@ -977,204 +988,188 @@ export default function WorkspacePage() {
                                 </button>
                             </div>
                         )}
-                        {!search && groups.length > 0 && (
-                            <button
-                                className="new-collection-placeholder"
-                                onClick={() => edit({ kind: 'collection' })}
-                            >
-                                <Plus size={18} />
-                                <span>新建一个分组</span>
-                                <span className="placeholder-note">
-                                    给新的灵感留个位置
-                                </span>
-                            </button>
-                        )}
                     </div>
-                    <footer className="workspace-footer">
-                        <span>
-                            <GripVertical size={14} />
-                            拖动链接和分组，按你的方式整理
-                        </span>
-                        <span>
-                            少一点杂乱，多一点专注 <Sparkles size={13} />
-                        </span>
-                    </footer>
                 </main>
             </div>
 
-            <aside className="tabs-panel" aria-label="当前标签页">
-                <div className="tabs-panel-heading">
-                    <div>
-                        <span className="live-dot" />
-                        <h2>当前标签页</h2>
-                        <span className="subtle-count">{openTabs.length}</span>
-                    </div>
-                    <button
-                        className="icon-button"
-                        title="保存所选标签页"
-                        aria-label="保存所选标签页"
-                        disabled={!selectedOpenTabs.length}
-                        onClick={() =>
-                            edit({ kind: 'save-tabs', tabs: selectedOpenTabs })
-                        }
-                    >
-                        <ArrowDownToLine size={18} />
-                    </button>
-                </div>
-                <p className="tabs-intro">把正在进行的事，好好收起来。</p>
-                <label className="search-field tabs-search">
-                    <Search size={15} />
-                    <input
-                        aria-label="搜索当前标签页"
-                        value={tabQuery}
-                        onChange={(event) => setTabQuery(event.target.value)}
-                        placeholder="查找打开的标签页…"
-                    />
-                </label>
-                {isExtension && openTabs.length > 0 && (
-                    <div className="tabs-selection">
-                        <label>
-                            <input
-                                type="checkbox"
-                                checked={
-                                    visibleTabs.length > 0 &&
-                                    visibleTabs.every((tab) =>
-                                        selectedTabs.has(tab.id),
-                                    )
-                                }
-                                onChange={(event) => {
-                                    const checked = event.target.checked;
-                                    setSelectedTabs((previous) => {
-                                        const next = new Set(previous);
-                                        for (const tab of visibleTabs) {
-                                            if (checked) next.add(tab.id);
-                                            else next.delete(tab.id);
-                                        }
-                                        return next;
-                                    });
-                                }}
-                            />
-                            全选{tabQuery ? '搜索结果' : ''}
-                        </label>
-                        <span>已选 {selectedTabs.size} 项</span>
-                    </div>
-                )}
-                <div className="open-tabs">
-                    {visibleTabs.map((tab) => (
-                        <div
-                            className="open-tab"
-                            key={tab.id}
-                            draggable
-                            onDragStart={(event) =>
-                                beginDrag(event, {
-                                    kind: 'tab',
-                                    id: String(tab.id),
-                                })
-                            }
-                            onDragEnd={endDrag}
-                        >
-                            <input
-                                type="checkbox"
-                                aria-label={`选择标签页 ${tab.title}`}
-                                checked={selectedTabs.has(tab.id)}
-                                onChange={(event) => {
-                                    const checked = event.target.checked;
-                                    setSelectedTabs((previous) => {
-                                        const next = new Set(previous);
-                                        if (checked) next.add(tab.id);
-                                        else next.delete(tab.id);
-                                        return next;
-                                    });
-                                }}
-                            />
-                            <button
-                                className="open-tab-link"
-                                title={tab.url}
-                                onClick={() => {
-                                    void chrome.tabs
-                                        .update(tab.id, { active: true })
-                                        .catch((cause: unknown) => {
-                                            console.error(
-                                                '[myTab] 切换标签页失败',
-                                                cause,
-                                            );
-                                            notify(
-                                                '这个标签页已关闭，请重新选择',
-                                            );
-                                        });
-                                }}
-                            >
-                                <SiteIcon url={tab.url} />
-                                <span>
-                                    <strong>{tab.title}</strong>
-                                    <small>
-                                        {new URL(tab.url).hostname.replace(
-                                            /^www\./,
-                                            '',
-                                        )}
-                                    </small>
-                                </span>
-                                <ExternalLink size={12} />
-                            </button>
+            {tabsVisible && (
+                <aside
+                    className="tabs-panel"
+                    id="open-tabs-panel"
+                    aria-label="当前标签页"
+                >
+                    <div className="tabs-panel-heading">
+                        <div>
+                            <h2>当前标签页</h2>
+                            <span className="subtle-count">
+                                {openTabs.length}
+                            </span>
                         </div>
-                    ))}
-                    {(!isExtension ||
-                        !openTabs.length ||
-                        (!visibleTabs.length && tabQuery) ||
-                        tabsError) && (
-                        <div className="tabs-empty">
-                            <div className="tab-illustration">
-                                <span />
-                                <span />
-                                <span />
-                                <Link2 size={21} />
-                            </div>
-                            <h3>
-                                {tabsError
-                                    ? '读取标签页失败'
-                                    : !isExtension
-                                      ? '让浏览器和工作台连起来'
-                                      : tabQuery
-                                        ? '没有匹配的标签页'
-                                        : '此刻，清清爽爽'}
-                            </h3>
-                            <p>
-                                {tabsError ||
-                                    (!isExtension
-                                        ? '在 Chrome 中加载 myTab 扩展，即可在这里查看、拖入和保存当前窗口的网页。'
-                                        : tabQuery
-                                          ? '换一个关键词再试试。'
-                                          : '打开一些网页，它们就会出现在这里。')}
-                            </p>
-                            {!isExtension && (
-                                <span className="preview-badge">
-                                    <CircleHelp size={13} />
-                                    当前为网页预览
-                                </span>
-                            )}
+                        <button
+                            className="icon-button"
+                            title="关闭当前标签页栏"
+                            aria-label="关闭当前标签页栏"
+                            disabled={saving}
+                            onClick={() =>
+                                void commit((current) => ({
+                                    ...current,
+                                    settings: {
+                                        ...current.settings,
+                                        showTabsPanel: false,
+                                    },
+                                }))
+                            }
+                        >
+                            <X size={17} />
+                        </button>
+                    </div>
+                    <label className="search-field tabs-search">
+                        <Search size={15} />
+                        <input
+                            aria-label="搜索当前标签页"
+                            value={tabQuery}
+                            onChange={(event) =>
+                                setTabQuery(event.target.value)
+                            }
+                            placeholder="查找打开的标签页…"
+                        />
+                    </label>
+                    {isExtension && openTabs.length > 0 && (
+                        <div className="tabs-selection">
+                            <label>
+                                <input
+                                    type="checkbox"
+                                    checked={
+                                        visibleTabs.length > 0 &&
+                                        visibleTabs.every((tab) =>
+                                            selectedTabs.has(tab.id),
+                                        )
+                                    }
+                                    onChange={(event) => {
+                                        const checked = event.target.checked;
+                                        setSelectedTabs((previous) => {
+                                            const next = new Set(previous);
+                                            for (const tab of visibleTabs) {
+                                                if (checked) next.add(tab.id);
+                                                else next.delete(tab.id);
+                                            }
+                                            return next;
+                                        });
+                                    }}
+                                />
+                                全选{tabQuery ? '搜索结果' : ''}
+                            </label>
+                            <span>已选 {selectedTabs.size} 项</span>
                         </div>
                     )}
-                </div>
-                <div className="tabs-bottom">
-                    <button
-                        className="button primary save-tabs"
-                        disabled={!selectedOpenTabs.length}
-                        onClick={() =>
-                            edit({ kind: 'save-tabs', tabs: selectedOpenTabs })
-                        }
-                    >
-                        <Download size={16} />
-                        保存所选标签页
-                        {selectedOpenTabs.length > 0 && (
-                            <span>{selectedOpenTabs.length}</span>
+                    <div className="open-tabs">
+                        {visibleTabs.map((tab) => (
+                            <div
+                                className="open-tab"
+                                key={tab.id}
+                                draggable
+                                onDragStart={(event) =>
+                                    beginDrag(event, {
+                                        kind: 'tab',
+                                        id: String(tab.id),
+                                    })
+                                }
+                                onDragEnd={endDrag}
+                            >
+                                <input
+                                    type="checkbox"
+                                    aria-label={`选择标签页 ${tab.title}`}
+                                    checked={selectedTabs.has(tab.id)}
+                                    onChange={(event) => {
+                                        const checked = event.target.checked;
+                                        setSelectedTabs((previous) => {
+                                            const next = new Set(previous);
+                                            if (checked) next.add(tab.id);
+                                            else next.delete(tab.id);
+                                            return next;
+                                        });
+                                    }}
+                                />
+                                <button
+                                    className="open-tab-link"
+                                    title={tab.url}
+                                    onClick={() => {
+                                        void chrome.tabs
+                                            .update(tab.id, { active: true })
+                                            .catch((cause: unknown) => {
+                                                console.error(
+                                                    '[myTab] 切换标签页失败',
+                                                    cause,
+                                                );
+                                                notify(
+                                                    '这个标签页已关闭，请重新选择',
+                                                );
+                                            });
+                                    }}
+                                >
+                                    <SiteIcon url={tab.url} />
+                                    <span>
+                                        <strong>{tab.title}</strong>
+                                        <small>
+                                            {new URL(tab.url).hostname.replace(
+                                                /^www\./,
+                                                '',
+                                            )}
+                                        </small>
+                                    </span>
+                                    <ExternalLink size={12} />
+                                </button>
+                            </div>
+                        ))}
+                        {(!isExtension ||
+                            !openTabs.length ||
+                            (!visibleTabs.length && tabQuery) ||
+                            tabsError) && (
+                            <div className="tabs-empty">
+                                <h3>
+                                    {tabsError
+                                        ? '读取标签页失败'
+                                        : !isExtension
+                                          ? '网页预览模式'
+                                          : tabQuery
+                                            ? '没有匹配的标签页'
+                                            : '没有打开的网页'}
+                                </h3>
+                                <p>
+                                    {tabsError ||
+                                        (!isExtension
+                                            ? '在 Edge 或 Chrome 中加载扩展后，可查看当前窗口的标签页。'
+                                            : tabQuery
+                                              ? '换一个关键词再试试。'
+                                              : '打开一些网页，它们就会出现在这里。')}
+                                </p>
+                            </div>
                         )}
-                    </button>
-                    <p>
-                        <Check size={12} />
-                        保存后保留原标签页
-                    </p>
-                </div>
-            </aside>
+                    </div>
+                    <div className="tabs-bottom">
+                        <button
+                            className="button primary save-tabs"
+                            disabled={!selectedOpenTabs.length}
+                            onClick={() =>
+                                edit({
+                                    kind: 'save-tabs',
+                                    tabs: selectedOpenTabs,
+                                })
+                            }
+                        >
+                            <Download size={16} />
+                            保存所选标签页
+                            {selectedOpenTabs.length > 0 && (
+                                <span>{selectedOpenTabs.length}</span>
+                            )}
+                        </button>
+                        <p>
+                            <Check size={12} />
+                            保存后保留原标签页
+                        </p>
+                    </div>
+                </aside>
+            )}
             {fileInput}
             {editor && (
                 <EditorDialog

@@ -26,6 +26,9 @@ export const workspaceSchema = z
         settings: z.object({
             theme: z.enum(['system', 'light', 'dark']),
             openInNewTab: z.boolean(),
+            // 旧数据没有布局选项，读取时补齐即可保留已有收藏。
+            sidebarCollapsed: z.boolean().default(false),
+            showTabsPanel: z.boolean().default(true),
         }),
     })
     .superRefine((workspace, context) => {
@@ -58,7 +61,12 @@ export type Accent = z.infer<typeof accentSchema>;
 export function createInitialWorkspace(): Workspace {
     return {
         version: 1,
-        settings: { theme: 'system', openInNewTab: true },
+        settings: {
+            theme: 'system',
+            openInNewTab: true,
+            sidebarCollapsed: false,
+            showTabsPanel: true,
+        },
         spaces: [
             {
                 id: 'daily',
