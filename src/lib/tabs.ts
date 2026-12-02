@@ -1,9 +1,11 @@
 import { isExtension } from './storage.ts';
+import { iconUrlSchema } from './workspace.ts';
 
 export interface OpenTab {
     id: number;
     title: string;
     url: string;
+    iconUrl?: string;
 }
 
 export async function readOpenTabs(): Promise<OpenTab[]> {
@@ -17,6 +19,8 @@ export async function readOpenTabs(): Promise<OpenTab[]> {
                       id: tab.id,
                       title: tab.title || new URL(tab.url).hostname,
                       url: tab.url,
+                      // 页面加载时图标可能尚未就绪，后续 onUpdated 会重新读取。
+                      iconUrl: iconUrlSchema.safeParse(tab.favIconUrl).data,
                   },
               ]
             : [],

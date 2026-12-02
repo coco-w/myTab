@@ -81,6 +81,58 @@ test('批量保存去重规范化网址，同时保留不同查询和锚点', ()
     );
 });
 
+test('保存标签页图标时只补齐缺少的图标，不重复添加或覆盖已有收藏', () => {
+    const browserIcon = 'https://example.com/favicon.ico';
+    const customIcon = 'https://example.com/custom-icon.png';
+    const embeddedIcon = 'data:image/png;base64,iVBORw0KGgo=';
+    const withoutIcon = {
+        id: 'existing',
+        title: '原有标题',
+        url: 'https://example.com/',
+    };
+    const withCustomIcon = {
+        id: 'custom',
+        title: '自定义标题',
+        url: 'https://example.com/custom',
+        iconUrl: customIcon,
+    };
+    const collection = {
+        id: 'target',
+        name: '收藏',
+        bookmarks: [withoutIcon, withCustomIcon],
+    };
+
+    const saved = appendBookmarks(collection, [
+        {
+            title: '浏览器标题',
+            url: 'https://example.com',
+            iconUrl: browserIcon,
+        },
+        { title: '标签页标题', url: withCustomIcon.url, iconUrl: browserIcon },
+        {
+            title: '新页面',
+            url: 'https://example.com/new',
+            iconUrl: embeddedIcon,
+        },
+        {
+            title: '重复页面',
+            url: 'https://example.com/new',
+            iconUrl: browserIcon,
+        },
+    ]);
+
+    assert.equal(saved.bookmarks.length, 3);
+    assert.deepEqual(saved.bookmarks[0], {
+        ...withoutIcon,
+        iconUrl: browserIcon,
+    });
+    assert.deepEqual(saved.bookmarks[1], withCustomIcon);
+    assert.equal(saved.bookmarks[2]?.title, '新页面');
+    assert.equal(saved.bookmarks[2]?.iconUrl, embeddedIcon);
+    assert.deepEqual(collection.bookmarks, [withoutIcon, withCustomIcon]);
+    assert.equal('iconUrl' in withoutIcon, false);
+});
+
 test('跨分组移动只转移指定链接，目标消失或重复时保留原链接', () => {
     const space = createInitialWorkspace().spaces[0]!;
     const moved = moveBookmark(space, 'github', 'reading', 'dribbble');

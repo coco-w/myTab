@@ -342,6 +342,22 @@ export default function WorkspacePage() {
             .includes(tabQuery.trim().toLocaleLowerCase()),
     );
     const selectedOpenTabs = openTabs.filter((tab) => selectedTabs.has(tab.id));
+    const currentEditor =
+        editor?.kind === 'save-tabs'
+            ? {
+                  ...editor,
+                  // 保存框打开后仍可补齐刚加载的图标，只匹配用户选中的原始网址。
+                  tabs: editor.tabs.map((tab) => {
+                      if (tab.iconUrl) return tab;
+                      const latest = openTabs.find(
+                          (item) => item.id === tab.id && item.url === tab.url,
+                      );
+                      return latest?.iconUrl
+                          ? { ...tab, iconUrl: latest.iconUrl }
+                          : tab;
+                  }),
+              }
+            : editor;
 
     const edit = (value: Editor, inSpace = space.id) => {
         setEditorSpaceId(inSpace);
@@ -1124,7 +1140,10 @@ export default function WorkspacePage() {
                                             });
                                     }}
                                 >
-                                    <SiteIcon url={tab.url} />
+                                    <SiteIcon
+                                        url={tab.url}
+                                        iconUrl={tab.iconUrl}
+                                    />
                                     <span>
                                         <strong>{tab.title}</strong>
                                         <small>
@@ -1188,10 +1207,10 @@ export default function WorkspacePage() {
                 </aside>
             )}
             {fileInput}
-            {editor && (
+            {currentEditor && (
                 <EditorDialog
-                    key={`${editor.kind}:${editorSpaceId ?? ''}`}
-                    editor={editor}
+                    key={`${currentEditor.kind}:${editorSpaceId ?? ''}`}
+                    editor={currentEditor}
                     workspace={workspace}
                     space={editingSpace}
                     saving={saving}

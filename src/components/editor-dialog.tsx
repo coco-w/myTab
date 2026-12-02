@@ -10,6 +10,7 @@ import {
 import { Dialog } from './dialog.tsx';
 import {
     appendBookmarks,
+    iconUrlSchema,
     moveBookmark,
     normalizeWebsiteUrl,
     updateSpace,
@@ -83,6 +84,9 @@ export function EditorDialog({
     const [url, setUrl] = useState(
         editor.kind === 'bookmark' ? (editor.value?.url ?? '') : '',
     );
+    const [iconUrl, setIconUrl] = useState(
+        editor.kind === 'bookmark' ? (editor.value?.iconUrl ?? '') : '',
+    );
     const [accent, setAccent] = useState<Accent>(
         editor.kind === 'space' ? (editor.value?.accent ?? 'terra') : 'terra',
     );
@@ -118,6 +122,7 @@ export function EditorDialog({
             return;
         }
         let bookmarkUrl = '';
+        let bookmarkIconUrl: string | undefined;
         if (editor.kind === 'bookmark') {
             try {
                 bookmarkUrl = normalizeWebsiteUrl(url);
@@ -125,6 +130,16 @@ export function EditorDialog({
                 setError('请输入有效的 http 或 https 网页地址。');
                 return;
             }
+            const icon = iconUrlSchema
+                .optional()
+                .safeParse(iconUrl.trim() || undefined);
+            if (!icon.success) {
+                setError(
+                    '图标地址须为 HTTP、HTTPS 或支持的内嵌图片。留空则使用站点首字母。',
+                );
+                return;
+            }
+            bookmarkIconUrl = icon.data;
         }
         const newSpaceId = crypto.randomUUID();
         const success = await onCommit((current) => {
@@ -188,6 +203,8 @@ export function EditorDialog({
                                                           ...bookmark,
                                                           title: name.trim(),
                                                           url: bookmarkUrl,
+                                                          iconUrl:
+                                                              bookmarkIconUrl,
                                                       }
                                                     : bookmark,
                                         ),
@@ -237,6 +254,7 @@ export function EditorDialog({
                                           {
                                               title: name.trim(),
                                               url: bookmarkUrl,
+                                              iconUrl: bookmarkIconUrl,
                                           },
                                       ])
                                     : collection,
@@ -391,16 +409,32 @@ export function EditorDialog({
                         </div>
                     )}
                     {editor.kind === 'bookmark' && (
-                        <label className="field-label">
-                            网页地址
-                            <input
-                                required
-                                inputMode="url"
-                                value={url}
-                                onChange={(event) => setUrl(event.target.value)}
-                                placeholder="https://example.com"
-                            />
-                        </label>
+                        <>
+                            <label className="field-label">
+                                网页地址
+                                <input
+                                    required
+                                    inputMode="url"
+                                    value={url}
+                                    onChange={(event) =>
+                                        setUrl(event.target.value)
+                                    }
+                                    placeholder="https://example.com"
+                                />
+                            </label>
+                            <label className="field-label">
+                                图标地址（可选）
+                                <input
+                                    inputMode="url"
+                                    spellCheck={false}
+                                    value={iconUrl}
+                                    onChange={(event) =>
+                                        setIconUrl(event.target.value)
+                                    }
+                                    placeholder="https://example.com/favicon.ico"
+                                />
+                            </label>
+                        </>
                     )}
                     {(editor.kind === 'bookmark' ||
                         editor.kind === 'save-tabs') && (

@@ -4,7 +4,7 @@ import { z } from 'zod';
 const nameSchema = z.string().trim().min(1, '名称不能为空').max(200);
 export const accentSchema = z.enum(['terra', 'sage', 'blue', 'violet', 'gold']);
 const websiteUrlSchema = z.url({ protocol: /^https?$/ });
-const iconUrlSchema = z
+export const iconUrlSchema = z
     .string()
     .trim()
     .pipe(
@@ -13,7 +13,13 @@ const iconUrlSchema = z
             z
                 .string()
                 .regex(
-                    /^data:image\/(?:png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon);base64,[a-z0-9+/]+={0,2}$/i,
+                    /^data:image\/(?:png|jpeg|gif|webp|avif|bmp|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[a-z0-9+/]+={0,2}$/i,
+                ),
+            // 有些页面用内嵌 SVG 做 favicon，图标始终在 img 中显示。
+            z
+                .string()
+                .regex(
+                    /^data:image\/svg\+xml(?:;charset=utf-8|;utf8)?,[\s\S]+$/i,
                 ),
         ]),
     );
@@ -269,23 +275,33 @@ export function parseBackup(text: string): {
 // 保存时以完整网址去重，保留查询参数和锚点，避免把不同页面错误合并。
 export function appendBookmarks(
     collection: Collection,
-    inputs: Pick<Bookmark, 'title' | 'url'>[],
+    inputs: Pick<Bookmark, 'title' | 'url' | 'iconUrl'>[],
 ): Collection {
-    const seen = new Set(
-        collection.bookmarks.map((bookmark) =>
-            normalizeWebsiteUrl(bookmark.url),
-        ),
-    );
     const bookmarks = [...collection.bookmarks];
+    const indexByUrl = new Map(
+        bookmarks.map((bookmark, index) => [
+            normalizeWebsiteUrl(bookmark.url),
+            index,
+        ]),
+    );
     for (const input of inputs) {
         const url = normalizeWebsiteUrl(input.url);
-        if (seen.has(url)) continue;
-        seen.add(url);
+        const index = indexByUrl.get(url);
+        if (index !== undefined) {
+            const existing = bookmarks[index];
+            // 再次保存可给旧收藏补图标，已有图标可能是用户自定义的。
+            if (existing && !existing.iconUrl && input.iconUrl) {
+                bookmarks[index] = { ...existing, iconUrl: input.iconUrl };
+            }
+            continue;
+        }
+        indexByUrl.set(url, bookmarks.length);
         bookmarks.push({
             id: crypto.randomUUID(),
             // 网页标题长度不受浏览器限制，截断到编辑框上限，避免整批保存失败。
             title: input.title.trim().slice(0, 200) || new URL(url).hostname,
             url,
+            ...(input.iconUrl ? { iconUrl: input.iconUrl } : {}),
         });
     }
     return { ...collection, bookmarks };
