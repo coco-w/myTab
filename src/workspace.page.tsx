@@ -1,7 +1,6 @@
 import {
     useCallback,
     useEffect,
-    useLayoutEffect,
     useRef,
     useState,
     type DragEvent,
@@ -35,6 +34,7 @@ import {
     X,
 } from 'lucide-react';
 import { EditorDialog, type Editor } from './components/editor-dialog.tsx';
+import { SiteIcon } from './components/site-icon.tsx';
 import { spaceIcons } from './components/space-icons.ts';
 import {
     appendBookmarks,
@@ -53,32 +53,9 @@ import {
     type OpenTab,
 } from './lib/tabs.ts';
 import { useWorkspace } from './lib/use-workspace.ts';
+import { usePageTheme } from './lib/use-page-theme.ts';
 
 type Dragged = { kind: 'bookmark' | 'collection' | 'tab'; id: string };
-
-function SiteIcon({ url, iconUrl }: { url: string; iconUrl?: string }) {
-    const [failedIcon, setFailedIcon] = useState<string>();
-    const hostname = new URL(url).hostname.replace(/^www\./, '');
-    return (
-        <span className="site-icon" aria-hidden="true">
-            {iconUrl && failedIcon !== iconUrl ? (
-                <img
-                    src={iconUrl}
-                    alt=""
-                    width={18}
-                    height={18}
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    draggable={false}
-                    onError={() => setFailedIcon(iconUrl)}
-                />
-            ) : (
-                hostname[0]?.toUpperCase()
-            )}
-        </span>
-    );
-}
 
 function Menu({ label, children }: { label: string; children: ReactNode }) {
     return (
@@ -126,6 +103,7 @@ export default function WorkspacePage() {
         (editor?.kind === 'settings' ? themeDraft : undefined) ??
         workspace?.settings.theme ??
         'system';
+    usePageTheme(theme);
 
     const notify = useCallback((message: string) => setToast(message), []);
     useEffect(() => {
@@ -133,17 +111,6 @@ export default function WorkspacePage() {
         const timer = window.setTimeout(() => setToast(''), 6000);
         return () => window.clearTimeout(timer);
     }, [toast]);
-
-    useLayoutEffect(() => {
-        const media = window.matchMedia('(prefers-color-scheme: dark)');
-        const apply = () => {
-            document.documentElement.dataset.theme =
-                theme === 'system' ? (media.matches ? 'dark' : 'light') : theme;
-        };
-        apply();
-        media.addEventListener('change', apply);
-        return () => media.removeEventListener('change', apply);
-    }, [theme]);
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {

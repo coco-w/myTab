@@ -5,6 +5,10 @@
   "description": "用工作空间和分组整理网页，一键保存当前标签页，让每一次打开浏览器都井井有条。",
   "minimum_chrome_version": "120",
   "permissions": ["storage", "tabs"],
+  "action": {
+    "default_title": "myTab · 收藏当前网页",
+    "default_popup": "popup.html"
+  },
   "chrome_url_overrides": { "newtab": "index.html" },
   "options_page": "index.html",
   "content_security_policy": {

@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint src vite.config.ts && prettier --check src public index.html vite.config.ts tsconfig*.json package.json README.md",
+    "lint": "oxlint src vite.config.ts && prettier --check src public *.html vite.config.ts tsconfig*.json package.json README.md",
     "preview": "vite preview",
     "test:workspace": "systemd-run --user --scope --collect -p MemoryMax=6G -p MemorySwapMax=1G -p OOMPolicy=kill -- timeout --signal=TERM --kill-after=10s 10m node --test --test-concurrency=1 src/lib/workspace.test.ts"
   },

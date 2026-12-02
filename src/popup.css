@@ -1,0 +1,68 @@
+.quick-save-popup {
+    width: 320px;
+}
+
+.quick-save {
+    padding: 16px;
+}
+
+.quick-save-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.quick-save-header h1 {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.quick-save-header a {
+    color: var(--focus);
+    font-size: 12px;
+}
+
+.quick-save-header a:hover {
+    text-decoration: underline;
+}
+
+.quick-save-page {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--sidebar);
+}
+
+.quick-save-page div {
+    min-width: 0;
+}
+
+.quick-save-page strong,
+.quick-save-page div > span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.quick-save-page strong {
+    font-weight: 500;
+}
+
+.quick-save-page div > span,
+.quick-save-note {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.quick-save-form fieldset {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}

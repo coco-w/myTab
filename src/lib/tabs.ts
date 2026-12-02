@@ -8,23 +8,32 @@ export interface OpenTab {
     iconUrl?: string;
 }
 
+function readWebTab(tab: chrome.tabs.Tab): OpenTab | undefined {
+    // 浏览器设置页和扩展页不能作为普通网页恢复。
+    if (tab.id === undefined || !tab.url || !/^https?:\/\//i.test(tab.url))
+        return undefined;
+    return {
+        id: tab.id,
+        title: tab.title || new URL(tab.url).hostname,
+        url: tab.url,
+        iconUrl: iconUrlSchema.safeParse(tab.favIconUrl).data,
+    };
+}
+
+export async function readActiveTab(): Promise<OpenTab | undefined> {
+    if (!isExtension) return undefined;
+    // 工具栏弹窗没有自己的标签页，查询关联窗口里正在显示的网页。
+    const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+    });
+    return tab ? readWebTab(tab) : undefined;
+}
+
 export async function readOpenTabs(): Promise<OpenTab[]> {
     if (!isExtension) return [];
     const tabs = await chrome.tabs.query({ currentWindow: true });
-    // 浏览器设置页和扩展页不能作为普通网页恢复，因此不加入待保存列表。
-    return tabs.flatMap((tab) =>
-        tab.id !== undefined && tab.url && /^https?:\/\//i.test(tab.url)
-            ? [
-                  {
-                      id: tab.id,
-                      title: tab.title || new URL(tab.url).hostname,
-                      url: tab.url,
-                      // 页面加载时图标可能尚未就绪，后续 onUpdated 会重新读取。
-                      iconUrl: iconUrlSchema.safeParse(tab.favIconUrl).data,
-                  },
-              ]
-            : [],
-    );
+    return tabs.map(readWebTab).filter((tab) => tab !== undefined);
 }
 
 export function subscribeTabs(listener: () => void): () => void {
