@@ -1,6 +1,7 @@
 import {
     useCallback,
     useEffect,
+    useLayoutEffect,
     useRef,
     useState,
     type DragEvent,
@@ -107,6 +108,8 @@ export default function WorkspacePage() {
     const [zen, setZen] = useState(false);
     const [view, setView] = useState<'grid' | 'list'>('grid');
     const [editor, setEditor] = useState<Editor | null>(null);
+    const [themeDraft, setThemeDraft] =
+        useState<Workspace['settings']['theme']>();
     const [editorSpaceId, setEditorSpaceId] = useState<string | null>(null);
     const [openTabs, setOpenTabs] = useState<OpenTab[]>([]);
     const [tabsError, setTabsError] = useState('');
@@ -118,6 +121,11 @@ export default function WorkspacePage() {
     const importInput = useRef<HTMLInputElement>(null);
     const sidebarCollapsed = workspace?.settings.sidebarCollapsed ?? false;
     const tabsVisible = Boolean(workspace?.settings.showTabsPanel) && !zen;
+    // 只在设置弹窗中预览，导入等其他弹窗仍使用已保存主题。
+    const theme =
+        (editor?.kind === 'settings' ? themeDraft : undefined) ??
+        workspace?.settings.theme ??
+        'system';
 
     const notify = useCallback((message: string) => setToast(message), []);
     useEffect(() => {
@@ -126,17 +134,16 @@ export default function WorkspacePage() {
         return () => window.clearTimeout(timer);
     }, [toast]);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const media = window.matchMedia('(prefers-color-scheme: dark)');
         const apply = () => {
-            const theme = workspace?.settings.theme ?? 'system';
             document.documentElement.dataset.theme =
                 theme === 'system' ? (media.matches ? 'dark' : 'light') : theme;
         };
         apply();
         media.addEventListener('change', apply);
         return () => media.removeEventListener('change', apply);
-    }, [workspace?.settings.theme]);
+    }, [theme]);
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
@@ -1224,6 +1231,8 @@ export default function WorkspacePage() {
                     workspace={workspace}
                     space={editingSpace}
                     saving={saving}
+                    themeDraft={themeDraft}
+                    onPreviewTheme={setThemeDraft}
                     onCommit={commit}
                     onReplace={async (value, format) => {
                         try {
@@ -1246,7 +1255,10 @@ export default function WorkspacePage() {
                             return false;
                         }
                     }}
-                    onClose={() => setEditor(null)}
+                    onClose={() => {
+                        setThemeDraft(undefined);
+                        setEditor(null);
+                    }}
                     onSelectSpace={chooseSpace}
                     onExport={exportBackup}
                     onImport={() => importInput.current?.click()}

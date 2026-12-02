@@ -67,6 +67,8 @@ interface EditorProps {
     workspace: Workspace;
     space: Space;
     saving: boolean;
+    themeDraft: Workspace['settings']['theme'] | undefined;
+    onPreviewTheme: (theme: Workspace['settings']['theme']) => void;
     onCommit: (
         transform: (current: Workspace) => Workspace,
     ) => Promise<boolean>;
@@ -82,6 +84,8 @@ export function EditorDialog({
     workspace,
     space,
     saving,
+    themeDraft,
+    onPreviewTheme,
     onCommit,
     onReplace,
     onClose,
@@ -114,7 +118,7 @@ export function EditorDialog({
     const [collectionId, setCollectionId] = useState(
         editor.kind === 'bookmark' ? editor.collectionId : '',
     );
-    const [theme, setTheme] = useState(workspace.settings.theme);
+    const theme = themeDraft ?? workspace.settings.theme;
     const [openInNewTab, setOpenInNewTab] = useState(
         workspace.settings.openInNewTab,
     );
@@ -324,7 +328,8 @@ export function EditorDialog({
                         ...current,
                         settings: {
                             ...current.settings,
-                            theme,
+                            // 未操作主题时保留其他标签页最后保存的设置。
+                            theme: themeDraft ?? current.settings.theme,
                             openInNewTab,
                             sidebarCollapsed:
                                 sidebarCollapsed ??
@@ -624,7 +629,9 @@ export function EditorDialog({
                                                     : ''
                                             }
                                             aria-pressed={theme === value}
-                                            onClick={() => setTheme(value)}
+                                            onClick={() =>
+                                                onPreviewTheme(value)
+                                            }
                                         >
                                             <Icon size={20} />
                                             {label}
