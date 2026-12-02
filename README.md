@@ -20,12 +20,14 @@ pnpm build
 
 ## 安装扩展
 
-1. 运行 `pnpm build`。
-2. 在 Chrome 中打开 `chrome://extensions`，启用「开发者模式」。
-3. 点击「加载已解压的扩展程序」，选择本项目的 `dist` 目录。
-4. 新建标签页进入工作台；如 Chrome 提示新标签页被替换，选择保留更改。
+1. 从 Releases 下载 `mytab-extension.zip`，或从 Actions 最近一次成功运行的 Artifacts 下载，然后解压。[GitHub Releases](https://github.com/coco-w/myTab/releases) · [GitHub Actions](https://github.com/coco-w/myTab/actions/workflows/package-extension.yml)
+2. 在 Edge 打开 `edge://extensions`，或在 Chrome 打开 `chrome://extensions`，启用「开发者模式」。
+3. 点击「加载已解压的扩展程序」，选择解压后包含 `manifest.json` 的目录。
+4. 新建标签页进入工作台。浏览器提示新标签页被替换时，选择保留更改。
 
-修改代码后重新构建，在扩展管理页面点击刷新，并重新加载工作台。
+本地开发可运行 `pnpm build`，并在第 3 步选择 `dist` 目录。修改代码后重新构建，在扩展管理页面点击刷新，再重新加载工作台。
+
+`master` 每次推送会自动打包，也可以在 Actions 手动运行「打包浏览器扩展」。正式发布时，将 `package.json` 和 `public/manifest.json` 的版本设为相同的值，再为该提交推送对应的标签。例如版本为 `0.1.0` 时推送 `v0.1.0`，工作流会把同一个 ZIP 附到 GitHub Release。
 
 ## 使用与数据
 

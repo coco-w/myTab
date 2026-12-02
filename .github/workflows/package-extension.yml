@@ -1,0 +1,87 @@
+name: 打包浏览器扩展
+
+on:
+    push:
+        branches: [master]
+        tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    package:
+        name: 构建扩展 ZIP
+        if: github.event_name != 'push' || !github.event.deleted
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+              with:
+                  node-version-file: .node-version
+            - uses: pnpm/action-setup@f53f5227a9e83886ab598c617f3c170fab62f0d3 # v6
+            - name: 安装锁定的依赖
+              run: pnpm install --frozen-lockfile
+            - name: 构建生产版本
+              run: pnpm build
+            - name: 校验扩展版本与入口
+              run: |
+                  package_version=$(node -p 'require("./package.json").version')
+                  manifest_version=$(node -p 'require("./dist/manifest.json").version')
+                  if [[ "$package_version" != "$manifest_version" ]]; then
+                      echo "::error::package.json 版本 $package_version 与扩展清单版本 $manifest_version 不一致。"
+                      exit 1
+                  fi
+                  if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$manifest_version" ]]; then
+                      echo "::error::版本标签 $GITHUB_REF_NAME 应为 v$manifest_version。"
+                      exit 1
+                  fi
+                  for entry in index.html popup.html background.js; do
+                      if [[ ! -s "dist/$entry" ]]; then
+                          echo "::error::扩展构建缺少 $entry。"
+                          exit 1
+                      fi
+                  done
+            - name: 打包扩展 ZIP
+              working-directory: dist
+              # manifest.json 需要位于压缩包根目录，解压后才能直接加载。
+              run: python3 -m zipfile -c "$RUNNER_TEMP/mytab-extension.zip" .
+            - name: 上传可下载的 ZIP
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+              with:
+                  path: ${{ runner.temp }}/mytab-extension.zip
+                  archive: false
+                  if-no-files-found: error
+                  overwrite: true
+
+    release:
+        name: 发布到 GitHub Releases
+        needs: package
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: write
+        steps:
+            - name: 下载已构建的 ZIP
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+              with:
+                  name: mytab-extension.zip
+                  path: ${{ runner.temp }}
+                  skip-decompress: true
+            - name: 发布扩展 ZIP
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  archive="$RUNNER_TEMP/mytab-extension.zip"
+                  # 重跑时保留已发布的文件；已有 Release 但缺少 ZIP 时补传。
+                  if assets=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null); then
+                      if ! grep -Fxq 'mytab-extension.zip' <<< "$assets"; then
+                          gh release upload "$GITHUB_REF_NAME" "$archive" --repo "$GITHUB_REPOSITORY"
+                      fi
+                  else
+                      gh release create "$GITHUB_REF_NAME" "$archive" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+                  fi
