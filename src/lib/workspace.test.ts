@@ -213,6 +213,31 @@ test('旧备份补齐布局选项，已保存的左右栏状态可往返导入',
     assert.equal(imported.spaces[0]?.collections[0]?.bookmarks.length, 4);
 });
 
+test('旧备份的空间使用默认图标，新图标和配色可随备份恢复', () => {
+    const workspace = createInitialWorkspace();
+    const { id, name, accent, collections } = workspace.spaces[0]!;
+    const legacy = {
+        ...workspace,
+        spaces: [{ id, name, accent, collections }],
+    };
+
+    const { workspace: restored } = parseBackup(JSON.stringify(legacy));
+    assert.deepEqual(restored.spaces[0], {
+        ...legacy.spaces[0],
+        icon: 'folder',
+    });
+
+    const customized = updateSpace(restored, id, (space) => ({
+        ...space,
+        icon: 'rocket',
+        accent: 'pink',
+    }));
+    assert.deepEqual(
+        parseBackup(JSON.stringify(customized)).workspace,
+        customized,
+    );
+});
+
 test('TabTab 导入保留空间、分组、重复链接和可用图标，重新导出后图标仍保留', () => {
     const embeddedIcon = 'data:image/png;base64,iVBORw0KGgo=';
     const remoteIcon = 'https://example.com/favicon.ico';
@@ -253,6 +278,10 @@ test('TabTab 导入保留空间、分组、重复链接和可用图标，重新�
     assert.deepEqual(
         workspace.spaces.map(({ name }) => name),
         ['第一个空间', '第二个空间'],
+    );
+    assert.deepEqual(
+        workspace.spaces.map(({ icon }) => icon),
+        ['folder', 'folder'],
     );
     const groups = workspace.spaces[0]!.collections;
     assert.deepEqual(

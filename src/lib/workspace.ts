@@ -2,7 +2,51 @@ import { z } from 'zod';
 
 // 存储和备份使用同一份结构校验，拒绝脚本链接和重复标识导致的数据串改。
 const nameSchema = z.string().trim().min(1, '名称不能为空').max(200);
-export const accentSchema = z.enum(['terra', 'sage', 'blue', 'violet', 'gold']);
+export const accentSchema = z.enum([
+    'terra',
+    'sage',
+    'blue',
+    'violet',
+    'gold',
+    'red',
+    'orange',
+    'amber',
+    'lime',
+    'green',
+    'teal',
+    'cyan',
+    'indigo',
+    'purple',
+    'pink',
+    'slate',
+]);
+export const defaultSpaceIcon = 'folder';
+export const spaceIconSchema = z.enum([
+    defaultSpaceIcon,
+    'briefcase',
+    'book-open',
+    'lightbulb',
+    'house',
+    'graduation-cap',
+    'code',
+    'globe',
+    'rocket',
+    'star',
+    'heart',
+    'palette',
+    'pen-tool',
+    'notebook',
+    'camera',
+    'music',
+    'gamepad-2',
+    'plane',
+    'shopping-bag',
+    'coffee',
+    'calendar',
+    'target',
+    'terminal',
+    'layers',
+]);
 const websiteUrlSchema = z.url({ protocol: /^https?$/ });
 export const iconUrlSchema = z
     .string()
@@ -38,6 +82,8 @@ const spaceSchema = z.object({
     id: z.string().min(1),
     name: nameSchema,
     accent: accentSchema,
+    // 旧工作空间缺少图标，读取或导入时使用文件夹图标。
+    icon: spaceIconSchema.default(defaultSpaceIcon),
     collections: z.array(collectionSchema),
 });
 export const workspaceSchema = z
@@ -78,6 +124,7 @@ export type Space = Workspace['spaces'][number];
 export type Collection = Space['collections'][number];
 export type Bookmark = Collection['bookmarks'][number];
 export type Accent = z.infer<typeof accentSchema>;
+export type SpaceIcon = z.infer<typeof spaceIconSchema>;
 export type BackupFormat = 'mytab' | 'tabtab';
 
 const defaultSettings: Workspace['settings'] = {
@@ -121,6 +168,7 @@ export function createInitialWorkspace(): Workspace {
                 id: 'daily',
                 name: '日常工作',
                 accent: 'terra',
+                icon: 'briefcase',
                 collections: [
                     {
                         id: 'tools',
@@ -196,12 +244,14 @@ export function createInitialWorkspace(): Workspace {
                 id: 'learning',
                 name: '学习探索',
                 accent: 'sage',
+                icon: 'book-open',
                 collections: [],
             },
             {
                 id: 'inspiration',
                 name: '灵感收藏',
                 accent: 'violet',
+                icon: 'lightbulb',
                 collections: [],
             },
         ],

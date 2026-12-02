@@ -34,6 +34,7 @@ import {
     X,
 } from 'lucide-react';
 import { EditorDialog, type Editor } from './components/editor-dialog.tsx';
+import { spaceIcons } from './components/space-icons.ts';
 import {
     appendBookmarks,
     moveBookmark,
@@ -446,65 +447,74 @@ export default function WorkspacePage() {
                     </span>
                 </div>
                 <nav className="space-nav">
-                    {workspace.spaces.map((item) => (
-                        <div
-                            className={`space-item ${item.id === space.id ? 'active' : ''} accent-${item.accent}`}
-                            key={item.id}
-                        >
-                            <button
-                                className="space-select"
-                                onClick={() => chooseSpace(item.id)}
-                                aria-label={item.name}
-                                title={item.name}
-                                aria-current={
-                                    item.id === space.id ? 'page' : undefined
-                                }
+                    {workspace.spaces.map((item) => {
+                        const { Icon } = spaceIcons[item.icon];
+                        return (
+                            <div
+                                className={`space-item ${item.id === space.id ? 'active' : ''}`}
+                                data-accent={item.accent}
+                                key={item.id}
                             >
-                                <span className="space-dot" aria-hidden="true">
-                                    {sidebarCollapsed
-                                        ? [...item.name][0]
-                                        : null}
-                                </span>
-                                <span>{item.name}</span>
-                                <span className="space-count">
-                                    {item.collections.reduce(
-                                        (sum, collection) =>
-                                            sum + collection.bookmarks.length,
-                                        0,
-                                    )}
-                                </span>
-                            </button>
-                            <Menu label={`管理空间 ${item.name}`}>
                                 <button
-                                    onClick={() =>
-                                        edit(
-                                            { kind: 'space', value: item },
-                                            item.id,
-                                        )
+                                    className="space-select"
+                                    onClick={() => chooseSpace(item.id)}
+                                    aria-label={item.name}
+                                    title={item.name}
+                                    aria-current={
+                                        item.id === space.id
+                                            ? 'page'
+                                            : undefined
                                     }
                                 >
-                                    编辑空间
+                                    <Icon
+                                        className="space-icon"
+                                        size={18}
+                                        aria-hidden="true"
+                                    />
+                                    <span className="space-name">
+                                        {item.name}
+                                    </span>
+                                    <span className="space-count">
+                                        {item.collections.reduce(
+                                            (sum, collection) =>
+                                                sum +
+                                                collection.bookmarks.length,
+                                            0,
+                                        )}
+                                    </span>
                                 </button>
-                                <button
-                                    className="text-danger"
-                                    disabled={workspace.spaces.length === 1}
-                                    onClick={() =>
-                                        edit(
-                                            {
-                                                kind: 'delete',
-                                                target: 'space',
-                                                id: item.id,
-                                                name: item.name,
-                                            },
-                                            item.id,
-                                        )
-                                    }
-                                >
-                                    删除空间
-                                </button>
-                            </Menu>
-                        </div>
-                    ))}
+                                <Menu label={`管理空间 ${item.name}`}>
+                                    <button
+                                        onClick={() =>
+                                            edit(
+                                                { kind: 'space', value: item },
+                                                item.id,
+                                            )
+                                        }
+                                    >
+                                        编辑空间
+                                    </button>
+                                    <button
+                                        className="text-danger"
+                                        disabled={workspace.spaces.length === 1}
+                                        onClick={() =>
+                                            edit(
+                                                {
+                                                    kind: 'delete',
+                                                    target: 'space',
+                                                    id: item.id,
+                                                    name: item.name,
+                                                },
+                                                item.id,
+                                            )
+                                        }
+                                    >
+                                        删除空间
+                                    </button>
+                                </Menu>
+                            </div>
+                        );
+                    })}
                 </nav>
                 <button
                     className="create-space"

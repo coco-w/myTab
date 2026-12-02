@@ -120,35 +120,76 @@ button svg,
 a svg {
     flex-shrink: 0;
 }
-.accent-terra {
-    --accent: #a45b47;
+/* 侧栏图标和颜色选择共用同一组配色，分别适配浅色与深色背景。 */
+[data-accent] {
+    --accent: var(--accent-light);
 }
-.accent-sage {
-    --accent: #4f795f;
+:root[data-theme='dark'] [data-accent] {
+    --accent: var(--accent-dark);
 }
-.accent-blue {
-    --accent: #477a9c;
+[data-accent='terra'] {
+    --accent-light: #a45b47;
+    --accent-dark: #d79c88;
 }
-.accent-violet {
-    --accent: #7e69a1;
+[data-accent='sage'] {
+    --accent-light: #4f795f;
+    --accent-dark: #9cbea4;
 }
-.accent-gold {
-    --accent: #93752d;
+[data-accent='blue'] {
+    --accent-light: #477a9c;
+    --accent-dark: #8aafce;
 }
-:root[data-theme='dark'] .accent-terra {
-    --accent: #d79c88;
+[data-accent='violet'] {
+    --accent-light: #7e69a1;
+    --accent-dark: #b3a0cf;
 }
-:root[data-theme='dark'] .accent-sage {
-    --accent: #9cbea4;
+[data-accent='gold'] {
+    --accent-light: #93752d;
+    --accent-dark: #c9b26f;
 }
-:root[data-theme='dark'] .accent-blue {
-    --accent: #8aafce;
+[data-accent='red'] {
+    --accent-light: #c1373c;
+    --accent-dark: #f48c90;
 }
-:root[data-theme='dark'] .accent-violet {
-    --accent: #b3a0cf;
+[data-accent='orange'] {
+    --accent-light: #b9551c;
+    --accent-dark: #ffa469;
 }
-:root[data-theme='dark'] .accent-gold {
-    --accent: #c9b26f;
+[data-accent='amber'] {
+    --accent-light: #a05e0c;
+    --accent-dark: #e8ac5a;
+}
+[data-accent='lime'] {
+    --accent-light: #5b771b;
+    --accent-dark: #badb70;
+}
+[data-accent='green'] {
+    --accent-light: #287444;
+    --accent-dark: #79cc93;
+}
+[data-accent='teal'] {
+    --accent-light: #167972;
+    --accent-dark: #72c9be;
+}
+[data-accent='cyan'] {
+    --accent-light: #147a94;
+    --accent-dark: #6bcbdf;
+}
+[data-accent='indigo'] {
+    --accent-light: #4459b7;
+    --accent-dark: #98a8fa;
+}
+[data-accent='purple'] {
+    --accent-light: #8a479b;
+    --accent-dark: #d5a1e2;
+}
+[data-accent='pink'] {
+    --accent-light: #af4779;
+    --accent-dark: #f1a2c9;
+}
+[data-accent='slate'] {
+    --accent-light: #536578;
+    --accent-dark: #aabaca;
 }
 
 /* 左右面板各自占用独立轨道，关闭右栏后立即将空间还给收藏区。 */
@@ -238,7 +279,7 @@ a svg {
     text-align: left;
     color: var(--soft-text);
 }
-.space-select > span:nth-child(2) {
+.space-name {
     text-overflow: ellipsis;
     overflow: hidden;
     white-space: nowrap;
@@ -247,12 +288,8 @@ a svg {
     color: var(--text);
     font-weight: 600;
 }
-.space-dot {
-    flex-shrink: 0;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--accent);
+.space-icon {
+    color: var(--accent);
 }
 .space-count {
     margin-left: auto;
@@ -299,7 +336,8 @@ a svg {
 }
 .app-shell[data-sidebar-collapsed='true'] .brand > span,
 .app-shell[data-sidebar-collapsed='true'] .sidebar-heading,
-.app-shell[data-sidebar-collapsed='true'] .space-select > span:not(.space-dot),
+.app-shell[data-sidebar-collapsed='true'] .space-name,
+.app-shell[data-sidebar-collapsed='true'] .space-count,
 .app-shell[data-sidebar-collapsed='true'] .space-item > .menu,
 .app-shell[data-sidebar-collapsed='true'] .create-space > span {
     display: none;
@@ -307,17 +345,7 @@ a svg {
 .app-shell[data-sidebar-collapsed='true'] .space-select {
     padding: 4px;
     justify-content: center;
-}
-.app-shell[data-sidebar-collapsed='true'] .space-dot {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-sm);
-    background: none;
-    color: var(--accent);
-    font-size: 13px;
-    font-weight: 600;
+    min-height: 36px;
 }
 .app-shell[data-sidebar-collapsed='true'] .create-space {
     padding: 8px 0;
@@ -965,7 +993,7 @@ details[open] > .icon-button {
     color: var(--text);
     font-weight: 500;
 }
-.field-label input,
+.field-label input:not([type='radio']),
 .field-label select {
     width: 100%;
     background: var(--page);
@@ -978,12 +1006,14 @@ details[open] > .icon-button {
 }
 .color-options {
     display: flex;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 .color-option {
-    padding: 4px;
-    width: 28px;
-    height: 28px;
+    cursor: pointer;
+    padding: 3px;
+    width: 30px;
+    height: 30px;
     border: 2px solid transparent;
     border-radius: 50%;
     background: none;
@@ -995,8 +1025,36 @@ details[open] > .icon-button {
     border-radius: 50%;
     background: var(--accent);
 }
-.color-option[aria-pressed='true'] {
+.color-option:has(input:checked) {
     border-color: var(--accent);
+}
+.space-icon-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+    gap: 6px;
+}
+.space-icon-option {
+    display: grid;
+    place-items: center;
+    min-height: 34px;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--soft-text);
+}
+.color-option:hover,
+.space-icon-option:hover {
+    background: var(--hover);
+}
+.space-icon-option:has(input:checked) {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--page));
+}
+.color-option:has(input:focus-visible),
+.space-icon-option:has(input:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
 }
 .modal-actions {
     display: flex;
@@ -1213,9 +1271,30 @@ details[open] > .icon-button {
     .create-space {
         margin-top: 8px;
     }
-    /* 小屏收起后完全隐藏空间栏，顶部开关始终可用于恢复。 */
-    .app-shell[data-sidebar-collapsed='true'] .sidebar {
-        display: none;
+    /* 窄屏收起时保留一行图标，空间较多时可以横向滚动。 */
+    .app-shell[data-sidebar-collapsed='true']:not(.zen) .sidebar {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+    }
+    .app-shell[data-sidebar-collapsed='true'] .brand,
+    .app-shell[data-sidebar-collapsed='true'] .create-space {
+        margin: 0;
+        flex-shrink: 0;
+    }
+    .app-shell[data-sidebar-collapsed='true'] .space-nav {
+        flex: 1;
+        min-width: 0;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding: 2px;
+    }
+    .app-shell[data-sidebar-collapsed='true'] .space-item {
+        flex: 0 0 36px;
+    }
+    .app-shell[data-sidebar-collapsed='true'] .create-space {
+        width: 36px;
     }
     .topbar {
         height: 52px;

@@ -8,17 +8,22 @@ import {
     ShieldCheck,
 } from 'lucide-react';
 import { Dialog } from './dialog.tsx';
+import { spaceIcons } from './space-icons.ts';
 import {
+    accentSchema,
     appendBookmarks,
+    defaultSpaceIcon,
     iconUrlSchema,
     moveBookmark,
     normalizeWebsiteUrl,
+    spaceIconSchema,
     updateSpace,
     type Accent,
     type BackupFormat,
     type Bookmark,
     type Collection,
     type Space,
+    type SpaceIcon,
     type Workspace,
 } from '../lib/workspace.ts';
 import type { OpenTab } from '../lib/tabs.ts';
@@ -38,13 +43,24 @@ export type Editor =
     | { kind: 'settings' }
     | { kind: 'import'; value: Workspace; format: BackupFormat };
 
-export const accents: { value: Accent; label: string }[] = [
-    { value: 'terra', label: '陶土' },
-    { value: 'sage', label: '鼠尾草' },
-    { value: 'blue', label: '海蓝' },
-    { value: 'violet', label: '丁香' },
-    { value: 'gold', label: '暖黄' },
-];
+const accentLabels: Record<Accent, string> = {
+    terra: '陶土',
+    sage: '鼠尾草',
+    blue: '海蓝',
+    violet: '丁香',
+    gold: '暖黄',
+    red: '红色',
+    orange: '橙色',
+    amber: '琥珀',
+    lime: '青柠',
+    green: '森林绿',
+    teal: '蓝绿',
+    cyan: '青蓝',
+    indigo: '靛蓝',
+    purple: '紫色',
+    pink: '粉色',
+    slate: '石板灰',
+};
 
 interface EditorProps {
     editor: Editor;
@@ -90,6 +106,11 @@ export function EditorDialog({
     const [accent, setAccent] = useState<Accent>(
         editor.kind === 'space' ? (editor.value?.accent ?? 'terra') : 'terra',
     );
+    const [spaceIcon, setSpaceIcon] = useState<SpaceIcon>(
+        editor.kind === 'space'
+            ? (editor.value?.icon ?? defaultSpaceIcon)
+            : defaultSpaceIcon,
+    );
     const [collectionId, setCollectionId] = useState(
         editor.kind === 'bookmark' ? editor.collectionId : '',
     );
@@ -97,6 +118,8 @@ export function EditorDialog({
     const [openInNewTab, setOpenInNewTab] = useState(
         workspace.settings.openInNewTab,
     );
+    // 只提交用户在此对话框改过的左栏状态，保留其他标签页的即时切换。
+    const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>();
     const [error, setError] = useState('');
 
     const close = () => {
@@ -150,6 +173,7 @@ export function EditorDialog({
                               ...item,
                               name: name.trim(),
                               accent,
+                              icon: spaceIcon,
                           }))
                         : {
                               ...current,
@@ -159,6 +183,7 @@ export function EditorDialog({
                                       id: newSpaceId,
                                       name: name.trim(),
                                       accent,
+                                      icon: spaceIcon,
                                       collections: [],
                                   },
                               ],
@@ -295,10 +320,16 @@ export function EditorDialog({
                         };
                     });
                 case 'settings':
-                    // 外观设置只修改当前表单字段，保留两侧面板的开关状态。
                     return {
                         ...current,
-                        settings: { ...current.settings, theme, openInNewTab },
+                        settings: {
+                            ...current.settings,
+                            theme,
+                            openInNewTab,
+                            sidebarCollapsed:
+                                sidebarCollapsed ??
+                                current.settings.sidebarCollapsed,
+                        },
                     };
                 case 'delete':
                     if (editor.target === 'space') {
@@ -390,23 +421,75 @@ export function EditorDialog({
                         </label>
                     )}
                     {editor.kind === 'space' && (
-                        <div className="field-label">
-                            空间颜色
-                            <div className="color-options">
-                                {accents.map((color) => (
-                                    <button
-                                        key={color.value}
-                                        type="button"
-                                        className={`color-option accent-${color.value}`}
-                                        aria-label={color.label}
-                                        aria-pressed={accent === color.value}
-                                        onClick={() => setAccent(color.value)}
-                                    >
-                                        <span />
-                                    </button>
-                                ))}
+                        <>
+                            <div className="field-label">
+                                空间颜色
+                                <div
+                                    className="color-options"
+                                    role="radiogroup"
+                                    aria-label="空间颜色"
+                                >
+                                    {accentSchema.options.map((value) => (
+                                        <label
+                                            className="color-option"
+                                            data-accent={value}
+                                            key={value}
+                                            title={accentLabels[value]}
+                                        >
+                                            <input
+                                                className="sr-only"
+                                                type="radio"
+                                                name="space-color"
+                                                aria-label={accentLabels[value]}
+                                                checked={accent === value}
+                                                onChange={() =>
+                                                    setAccent(value)
+                                                }
+                                            />
+                                            <span />
+                                        </label>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
+                            <div className="field-label">
+                                空间图标
+                                <div
+                                    className="space-icon-options"
+                                    data-accent={accent}
+                                    role="radiogroup"
+                                    aria-label="空间图标"
+                                >
+                                    {spaceIconSchema.options.map((value) => {
+                                        const { Icon, label } =
+                                            spaceIcons[value];
+                                        return (
+                                            <label
+                                                className="space-icon-option"
+                                                key={value}
+                                                title={label}
+                                            >
+                                                <input
+                                                    className="sr-only"
+                                                    type="radio"
+                                                    name="space-icon"
+                                                    aria-label={label}
+                                                    checked={
+                                                        spaceIcon === value
+                                                    }
+                                                    onChange={() =>
+                                                        setSpaceIcon(value)
+                                                    }
+                                                />
+                                                <Icon
+                                                    size={18}
+                                                    aria-hidden="true"
+                                                />
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </>
                     )}
                     {editor.kind === 'bookmark' && (
                         <>
@@ -559,6 +642,21 @@ export function EditorDialog({
                                     checked={openInNewTab}
                                     onChange={(event) =>
                                         setOpenInNewTab(event.target.checked)
+                                    }
+                                />
+                            </label>
+                            <label className="toggle-field">
+                                <strong>工作空间栏仅显示图标</strong>
+                                <input
+                                    type="checkbox"
+                                    checked={
+                                        sidebarCollapsed ??
+                                        workspace.settings.sidebarCollapsed
+                                    }
+                                    onChange={(event) =>
+                                        setSidebarCollapsed(
+                                            event.target.checked,
+                                        )
                                     }
                                 />
                             </label>
