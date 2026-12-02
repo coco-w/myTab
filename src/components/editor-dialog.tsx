@@ -5,6 +5,7 @@ import {
     Monitor,
     Sun,
     Upload,
+    Cloud,
     ShieldCheck,
 } from 'lucide-react';
 import { Dialog } from './dialog.tsx';
@@ -77,6 +78,7 @@ interface EditorProps {
     onSelectSpace: (id: string) => void;
     onExport: () => void;
     onImport: () => void;
+    onOpenWebDav: () => void;
 }
 
 export function EditorDialog({
@@ -92,6 +94,7 @@ export function EditorDialog({
     onSelectSpace,
     onExport,
     onImport,
+    onOpenWebDav,
 }: EditorProps) {
     const [name, setName] = useState(() => {
         if (editor.kind === 'bookmark') return editor.value?.title ?? '';
@@ -670,7 +673,7 @@ export function EditorDialog({
                             <div className="settings-backup">
                                 <h3>数据备份</h3>
                                 <p>支持导入 myTab 和 TabTab 的 JSON 备份。</p>
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap gap-2">
                                     <button
                                         type="button"
                                         className="button secondary"
@@ -686,6 +689,14 @@ export function EditorDialog({
                                     >
                                         <Upload size={16} />
                                         导入备份
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="button secondary"
+                                        onClick={onOpenWebDav}
+                                    >
+                                        <Cloud size={16} />
+                                        WebDAV 同步
                                     </button>
                                 </div>
                             </div>

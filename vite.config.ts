@@ -10,10 +10,18 @@ export default defineConfig({
     build: {
         target: 'chrome120',
         rolldownOptions: {
-            // 清单直接引用这两个页面，构建时都需要生成入口。
+            // 清单直接引用两个页面和后台脚本，构建时都需要生成入口。
             input: {
                 workspace: resolve(import.meta.dirname, 'index.html'),
                 popup: resolve(import.meta.dirname, 'popup.html'),
+                background: resolve(import.meta.dirname, 'src/background.ts'),
+            },
+            output: {
+                // 浏览器通过清单中的固定路径加载后台脚本。
+                entryFileNames: (chunk) =>
+                    chunk.name === 'background'
+                        ? 'background.js'
+                        : 'assets/[name]-[hash].js',
             },
         },
     },

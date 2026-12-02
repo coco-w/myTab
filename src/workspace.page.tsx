@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { EditorDialog, type Editor } from './components/editor-dialog.tsx';
 import { SiteIcon } from './components/site-icon.tsx';
+import { WebDavDialog } from './components/webdav-dialog.tsx';
 import { spaceIcons } from './components/space-icons.ts';
 import {
     appendBookmarks,
@@ -85,6 +86,7 @@ export default function WorkspacePage() {
     const [zen, setZen] = useState(false);
     const [view, setView] = useState<'grid' | 'list'>('grid');
     const [editor, setEditor] = useState<Editor | null>(null);
+    const [webDavOpen, setWebDavOpen] = useState(false);
     const [themeDraft, setThemeDraft] =
         useState<Workspace['settings']['theme']>();
     const [editorSpaceId, setEditorSpaceId] = useState<string | null>(null);
@@ -105,6 +107,14 @@ export default function WorkspacePage() {
         'system';
     usePageTheme(theme);
 
+    useEffect(() => {
+        if (isExtension) {
+            void chrome.runtime
+                .sendMessage({ type: 'mytab-webdav-workspace-open' })
+                .catch(() => {});
+        }
+    }, []);
+
     const notify = useCallback((message: string) => setToast(message), []);
     useEffect(() => {
         if (!toast) return;
@@ -114,7 +124,7 @@ export default function WorkspacePage() {
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if (editor) return;
+            if (editor || webDavOpen) return;
             if (
                 (event.metaKey || event.ctrlKey) &&
                 event.key.toLowerCase() === 'k'
@@ -144,7 +154,7 @@ export default function WorkspacePage() {
             window.removeEventListener('keydown', onKey);
             window.removeEventListener('click', onClick);
         };
-    }, [editor]);
+    }, [editor, webDavOpen]);
 
     useEffect(() => {
         // 面板关闭或进入专注模式时取消订阅，不继续读取浏览器标签页。
@@ -1229,6 +1239,19 @@ export default function WorkspacePage() {
                     onSelectSpace={chooseSpace}
                     onExport={exportBackup}
                     onImport={() => importInput.current?.click()}
+                    onOpenWebDav={() => {
+                        setThemeDraft(undefined);
+                        setEditor(null);
+                        setWebDavOpen(true);
+                    }}
+                />
+            )}
+            {webDavOpen && (
+                <WebDavDialog
+                    onClose={() => {
+                        setWebDavOpen(false);
+                        edit({ kind: 'settings' });
+                    }}
                 />
             )}
             {toast && (

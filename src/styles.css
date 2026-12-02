@@ -1146,6 +1146,22 @@ details[open] > .icon-button {
     margin: 0 0 12px;
     line-height: 1.7;
 }
+.webdav-actions {
+    flex-wrap: wrap;
+}
+.webdav-status {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    background: var(--sidebar);
+    border-radius: var(--radius);
+    font-size: 12px;
+}
+.webdav-progress {
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 12px;
+}
 .privacy-note {
     display: flex;
     align-items: center;

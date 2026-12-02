@@ -4,7 +4,12 @@
   "version": "0.1.0",
   "description": "用工作空间和分组整理网页，一键保存当前标签页，让每一次打开浏览器都井井有条。",
   "minimum_chrome_version": "120",
-  "permissions": ["storage", "tabs"],
+  "permissions": ["storage", "tabs", "alarms"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "action": {
     "default_title": "myTab · 收藏当前网页",
     "default_popup": "popup.html"
