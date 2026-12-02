@@ -300,7 +300,8 @@ export function parseBackup(text: string): {
                 id: crypto.randomUUID(),
                 name: name.trim().slice(0, 200) || '未命名空间',
                 accent: 'terra',
-                collections: space.groups.map((group) => ({
+                // TabTab 备份中的分组顺序与显示顺序相反，链接仍按分组内原序恢复。
+                collections: space.groups.toReversed().map((group) => ({
                     id: crypto.randomUUID(),
                     name: group.name.trim().slice(0, 200) || '未命名分组',
                     bookmarks: group.tabs.map((tab) => {

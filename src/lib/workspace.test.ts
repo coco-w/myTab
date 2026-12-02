@@ -238,7 +238,7 @@ test('旧备份的空间使用默认图标，新图标和配色可随备份恢�
     );
 });
 
-test('TabTab 导入保留空间、分组、重复链接和可用图标，重新导出后图标仍保留', () => {
+test('TabTab 导入反转分组顺序，保留空间顺序、链接顺序和可用图标', () => {
     const embeddedIcon = 'data:image/png;base64,iVBORw0KGgo=';
     const remoteIcon = 'https://example.com/favicon.ico';
     const icons = [
@@ -286,9 +286,9 @@ test('TabTab 导入保留空间、分组、重复链接和可用图标，重新�
     const groups = workspace.spaces[0]!.collections;
     assert.deepEqual(
         groups.map(({ name }) => name),
-        ['空分组', '有链接的分组'],
+        ['有链接的分组', '空分组'],
     );
-    const links = groups[1]!.bookmarks;
+    const links = groups[0]!.bookmarks;
     assert.deepEqual(
         links.map(({ title, url }) => ({ title, url })),
         tabs.map(({ title, url }) => ({ title, url })),
